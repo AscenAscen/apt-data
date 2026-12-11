@@ -1,0 +1,8 @@
+{
+  "_설명": "정기 점검 알림 설정 — 날짜를 바꾸면 다음 날 아침부터 반영됩니다",
+  "vworld_key_expires": "2027-05-19",
+  "vworld_warn_days": [30, 7, 1],
+  "kapt_months": [1, 4, 7, 10],
+  "kapt_skip_days": 60,
+  "kb_days": 30
+}
