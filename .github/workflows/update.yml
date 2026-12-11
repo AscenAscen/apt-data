@@ -1,0 +1,133 @@
+name: 실거래가 자동 수집 · 사이트 배포
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'   # 2시간마다 (하루 호출 수는 수집기가 한도 안에서 관리)
+  workflow_dispatch:         # Actions 화면에서 [Run workflow] 로 직접 실행
+  push:
+    branches: [main]         # 자료 파일을 직접 올리면 자료 사이트만 다시 배포
+    paths-ignore: ['kb/**', 'kapt/**', '*.md']  # kapt 폴더(엑셀)는 kapt.yml 이 맡음 · data 폴더에 직접 올린 파일(kb_weekly.json·naver 목록 등)은 여기서 바로 배포
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-dashboard       # 동시에 두 번 돌지 않게 (겹치면 줄 서서 대기)
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: 데이터 수집
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 인증키 확인 (실패하면 여기서 멈춤)
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+        run: python scripts/collect.py --check
+
+      - name: 추가 자료 키 확인 (단지 정보·R-ONE, 실패해도 계속 진행)
+        continue-on-error: true
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}
+        run: python scripts/extra.py --check
+
+      - name: 실거래가 수집
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+          MAX_CALLS_PER_API: ${{ vars.MAX_CALLS_PER_API }}   # 비워 두면 기본값 9500
+          DAILY_MAX_PER_API: ${{ vars.DAILY_MAX_PER_API }}   # 비워 두면 기본값 9500
+          MAX_MINUTES: ${{ vars.MAX_MINUTES }}               # 비워 두면 기본값 100
+          RONE_API_KEY: ${{ secrets.RONE_API_KEY }}          # 한국부동산원 통계 키 (없으면 그 부분만 건너뜀)
+        run: python scripts/collect.py
+
+      - name: 월간 요약 만들기 (신고가·급락·투자금 변화, 실패해도 계속 진행)
+        if: always()
+        continue-on-error: true
+        run: python scripts/monthly_summary.py
+
+      - name: 시군구 인구 (공급 탭 적정 수요선, 한 달에 한 번만 받음, 실패해도 계속 진행)
+        if: always()
+        continue-on-error: true
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+          POP_API_KEY: ${{ secrets.POP_API_KEY }}
+        run: python scripts/population.py
+
+      - name: 단지 수 탭 자료 (K-apt + 실거래 평형 + 분양권, 실패해도 계속 진행)
+        if: always()
+        continue-on-error: true
+        run: |
+          pip install -q openpyxl
+          python scripts/count_summary.py
+
+      - name: 바뀐 데이터 저장(커밋)
+        if: always()
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "바뀐 데이터 없음"
+            exit 0
+          fi
+          git commit -q -m "데이터 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
+
+  deploy:
+    name: 사이트 배포
+    concurrency:
+      group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
+      cancel-in-progress: false
+    needs: collect
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 배포할 자료만 모으기 (data 폴더만 · 바뀐 파일 표 ver.json 만들기)
+        run: |
+          mkdir -p _site
+          cp -r data _site/data
+          find _site/data -name '*state.json' -delete
+          python3 scripts/ver.py _site/data
+          printf '<!doctype html><meta charset="utf-8"><title>단지 아틀라스 자료</title><p>단지 아틀라스 자료 저장소입니다. 화면은 화면 사이트에서 보세요.</p>' > _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # GitHub 쪽이 잠깐 불안정하면 "No artifacts named github-pages" 오류가 날 수 있어 → 1분 쉬고 한 번, 3분 쉬고 한 번 더 시도
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 배포 실패 → 1분 뒤 다시 시도
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 또 실패 → 3분 뒤 마지막 시도
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 180
+      - id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,89 @@
+name: 인구이동 수집 (KOSIS) · 사이트 배포
+
+# 매주 화요일 새벽에 통계청 KOSIS 국내인구이동통계(시군구 전입·전출·순이동, 시도 간 이동)를 받아 data/migration.json 으로 저장합니다.
+# 통계는 보통 다음 달 말에 나오므로, 매주 확인해서 새 달이 나오면 바로 반영됩니다.
+# 키: GitHub → Settings → Secrets and variables → Actions → KOSIS_API_KEY
+on:
+  schedule:
+    - cron: '40 19 * * 1'    # 매주 화요일 04:40 (한국 시간)
+  workflow_dispatch:         # Actions 화면에서 [Run workflow] 로 직접 실행
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-migration
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: KOSIS 인구이동 받기
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: KOSIS → data/migration.json
+        env:
+          KOSIS_API_KEY: ${{ secrets.KOSIS_API_KEY }}
+        run: python scripts/migration.py
+      - name: 바뀐 파일 저장(커밋)
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          for f in data/migration.json data/migration_status.json; do [ -e "$f" ] && git add "$f"; done
+          if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          git commit -q -m "인구이동 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
+
+  deploy:
+    name: 사이트 배포
+    concurrency:
+      group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
+      cancel-in-progress: false
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 배포할 자료만 모으기 (data 폴더만 · 바뀐 파일 표 ver.json 만들기)
+        run: |
+          mkdir -p _site
+          cp -r data _site/data
+          find _site/data -name '*state.json' -delete
+          python3 scripts/ver.py _site/data
+          printf '<!doctype html><meta charset="utf-8"><title>단지 아틀라스 자료</title><p>단지 아틀라스 자료 저장소입니다. 화면은 화면 사이트에서 보세요.</p>' > _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # GitHub 쪽이 잠깐 불안정하면 "No artifacts named github-pages" 오류가 날 수 있어 → 1분 쉬고 한 번, 3분 쉬고 한 번 더 시도
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 배포 실패 → 1분 뒤 다시 시도
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 또 실패 → 3분 뒤 마지막 시도
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 180
+      - id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
