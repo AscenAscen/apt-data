@@ -1,14 +1,14 @@
 {
- "updatedAt": "2026-12-11 18:29",
- "calls": 6414,
- "errors": 199,
- "found": 2928,
- "noRecord": 454,
- "noCode": 16,
- "left": 27067,
- "complexes": 17823,
- "jibunsDone": 19849,
+ "updatedAt": "2026-12-12 05:25",
+ "calls": 4339,
+ "errors": 500,
+ "found": 1858,
+ "noRecord": 224,
+ "noCode": 6,
+ "left": 24979,
+ "complexes": 19700,
+ "jibunsDone": 21937,
  "stop": "시간 한도(150분) 도달",
- "tempSkipped": 2,
- "usedToday": 6414
+ "tempSkipped": 38,
+ "usedToday": 4339
 }
