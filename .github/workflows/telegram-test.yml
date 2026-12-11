@@ -1,6 +1,7 @@
 name: 텔레그램 연결 테스트
 
 # 손으로 "Run workflow" 버튼을 눌렀을 때만 실행됩니다.
+# 토큰·chat ID 앞뒤에 빈칸·줄바꿈이 섞여 있어도 알아서 지우고, 문제가 있으면 무엇이 문제인지 알려 줍니다(값 자체는 보여 주지 않음).
 on:
   workflow_dispatch:
 
@@ -13,11 +14,22 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "Secrets 값이 비어 있습니다. 이름과 값을 다시 확인하세요."
+          TOKEN="$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:]')"
+          CHAT="$(printf '%s' "$TELEGRAM_CHAT_ID" | tr -d '[:space:]')"
+          [ "$TOKEN" != "$TELEGRAM_BOT_TOKEN" ] && echo "참고: 토큰에 빈칸·줄바꿈이 섞여 있어 지우고 보냅니다."
+          [ "$CHAT" != "$TELEGRAM_CHAT_ID" ] && echo "참고: chat ID 에 빈칸·줄바꿈이 섞여 있어 지우고 보냅니다."
+          if [ -z "$TOKEN" ]; then echo "❌ TELEGRAM_BOT_TOKEN 이 비어 있어요. Secrets 이름이 정확한지 확인하세요."; exit 1; fi
+          if [ -z "$CHAT" ]; then echo "❌ TELEGRAM_CHAT_ID 가 비어 있어요. Secrets 이름이 정확한지 확인하세요."; exit 1; fi
+          if ! printf '%s' "$TOKEN" | grep -Eq '^[0-9]+:[A-Za-z0-9_-]+$'; then
+            echo "❌ 토큰 모양이 이상해요 (길이 ${#TOKEN}자). 올바른 모양: 숫자:영어숫자 (예: 7123456789:AAH3k…)"
+            printf '%s' "$TOKEN" | grep -q 'http' && echo "   → 주소(https://…)까지 같이 넣은 것 같아요. 토큰만 넣으세요."
+            printf '%s' "$TOKEN" | grep -q '^bot' && echo "   → 앞에 'bot' 글자를 빼고 넣으세요."
+            printf '%s' "$TOKEN" | grep -q '["'"'"']' && echo "   → 따옴표를 빼고 넣으세요."
             exit 1
           fi
+          if ! printf '%s' "$CHAT" | grep -Eq '^-?[0-9]+$'; then echo "❌ chat ID 는 숫자만 넣어야 해요 (따옴표·글자 없이)."; exit 1; fi
           curl --fail-with-body -sS \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=✅ 단지 아틀라스 연결 성공! 이제 알림을 받을 수 있어요."
+            "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT}" \
+            --data-urlencode "text=✅ 단지 아틀라스 연결 성공! 이제 알림을 받을 수 있어요." \
+            && echo "" && echo "✅ 보냈어요. 텔레그램을 확인하세요."
