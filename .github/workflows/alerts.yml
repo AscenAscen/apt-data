@@ -44,3 +44,15 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: python scripts/alerts.py
+
+      # 알림 탭 [📈 트래킹 단지] — 시세트래킹 단지(고른 폴더) 새 실거래를 묶어서 보냄 (scripts/alerts2.py)
+      # 위 단계가 실패해도 따로 돎. 별도 봇을 쓰려면 Secrets 에 TELEGRAM_BOT_TOKEN2 (필요하면 TELEGRAM_CHAT_ID2) 추가 — 없으면 기존 봇
+      - name: 트래킹 단지 새 실거래 확인하고 텔레그램으로 보내기
+        if: ${{ !cancelled() }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN2: ${{ secrets.TELEGRAM_BOT_TOKEN2 }}
+          TELEGRAM_CHAT_ID2: ${{ secrets.TELEGRAM_CHAT_ID2 }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python scripts/alerts2.py
