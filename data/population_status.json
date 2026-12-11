@@ -1,0 +1,11 @@
+{
+ "lastTry": "2026-12-02",
+ "ok": true,
+ "ym": "202611",
+ "regions": 255,
+ "missing": [],
+ "url": "https://apis.data.go.kr/1741000/stdgPpltnHhStus/selectStdgPpltnHhStus",
+ "lv": "2",
+ "regSeCd": true,
+ "renamed": {}
+}

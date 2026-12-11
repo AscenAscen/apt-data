@@ -1,0 +1,12 @@
+{
+ "updatedAt": "2026-12-11 02:58",
+ "calls": 137,
+ "errors": 13,
+ "found": 64,
+ "noRecord": 2,
+ "noCode": 0,
+ "left": 30224,
+ "complexes": 14843,
+ "jibunsDone": 16451,
+ "stop": "일시 오류로 중단: HTTP Error 503: Service Unavailable"
+}
