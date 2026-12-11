@@ -1,0 +1,27 @@
+{
+ "at": "2026-12-11 15:27",
+ "kapt": {
+  "file": "20261113_단지_기본정보.xlsx",
+  "fileDate": "2026-11-13",
+  "ageDays": 28,
+  "due": false,
+  "nextReminder": "2027-01-01",
+  "newSince": 24,
+  "newSinceHh": 14908,
+  "source": null,
+  "download": "https://www.k-apt.go.kr/web/board/webReference/boardView.do?seq=20&boardSecret=0&boardType=03&pageNo=1&keyword=&board_pwd=&scodeT=04",
+  "info": "https://www.data.go.kr/data/15073269/fileData.do",
+  "upload": "https://github.com/AscenAscen/apt-data/releases/new",
+  "actions": "https://github.com/AscenAscen/apt-data/actions/workflows/kapt.yml"
+ },
+ "vworld": {
+  "expires": "2027-05-19",
+  "daysLeft": 159,
+  "url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do"
+ },
+ "kb": {
+  "last": "2026-11-09",
+  "ageDays": 32,
+  "due": true
+ }
+}
