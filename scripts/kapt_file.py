@@ -328,7 +328,11 @@ def main():
         om.update(m); old['m'] = om; old['file'] = os.path.basename(path)
         with open(f, 'w', encoding='utf-8') as fp: json.dump(old, fp, ensure_ascii=False, separators=(',', ':'))
         matched += len(m)
-    st = {'updated': dt.datetime.now().strftime('%Y-%m-%d %H:%M'), 'file': os.path.basename(path), 'rows': rows, 'matched': matched,
+    # 엑셀 자료 날짜: 파일 이름 앞 8자리(20261113_…) → 없으면 Releases 에 올린 날 → 없으면 오늘. 분기 알림이 "언제 올렸는지" 볼 때 씀
+    m8 = re.search(r'(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})', os.path.basename(path))
+    fdate = f'{m8.group(1)}-{m8.group(2)}-{m8.group(3)}' if m8 else (os.environ.get('KAPT_FILE_DATE') or dt.date.today().isoformat())[:10]
+    st = {'updated': dt.datetime.now().strftime('%Y-%m-%d %H:%M'), 'file': os.path.basename(path), 'fileDate': fdate,
+          'source': os.environ.get('KAPT_SOURCE') or 'folder', 'rows': rows, 'matched': matched,
           'regions': len(hits), 'noRegion': nocode, 'unmatched': len(nomatch), 'sample': nomatch[:30],
           'byStep': {str(k): v for k, v in sorted(stat.items())}, 'summed': len(summed)}
     json.dump(st, open(os.path.join(DATA, 'kapt_file_status.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
