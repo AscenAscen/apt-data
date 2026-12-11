@@ -1,43 +1,41 @@
 {
- "updatedAt": "2026-12-11 08:31",
+ "updatedAt": "2026-12-11 11:20",
  "lastUpdate": "2026-12-11",
  "progress": {
   "sale": {
-   "done": 64260,
-   "total": 64260,
-   "priorityDone": 11676,
-   "priorityTotal": 11676
+   "done": 64512,
+   "total": 64512,
+   "priorityDone": 11760,
+   "priorityTotal": 11760
   },
   "rent": {
-   "done": 48960,
-   "total": 48960,
-   "priorityDone": 11676,
-   "priorityTotal": 11676
+   "done": 49152,
+   "total": 49152,
+   "priorityDone": 11760,
+   "priorityTotal": 11760
   }
  },
  "lastRun": {
   "calls": {
-   "sale": 0,
-   "rent": 0
+   "sale": 270,
+   "rent": 287
   },
-  "savedMonths": 0,
+  "savedMonths": 444,
   "failed": 0,
   "stop": "",
   "closed": {},
   "months": {
-   "sale": 0,
-   "rent": 0
+   "sale": 252,
+   "rent": 192
   },
   "cooldowns": 0,
-  "minutes": 0,
+  "minutes": 21,
   "usedToday": {
    "date": "2026-12-11",
-   "sale": 294,
-   "rent": 299
+   "sale": 564,
+   "rent": 586
   },
   "warnings": []
  },
- "emptyRegions": [
-  "인천광역시 옹진군(28720)"
- ]
+ "emptyRegions": []
 }
