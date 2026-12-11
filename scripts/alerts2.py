@@ -125,6 +125,7 @@ def process(doc, state, held, today, send, log_time):
     cutoff = (today - dt.timedelta(days=A.WINDOW_DAYS + 2)).strftime("%Y%m%d")
     folders = {}                         # 폴더 → [(머리줄, [거래줄])]
     commits, welcome, total = [], 0, 0
+    fresh = {}                           # 처음 보는 단지의 기준 — "등록 확인"을 보낸 뒤에만 기록 (실패하면 다음에 다시 보냄)
 
     for it in doc.get("items", []):
         if not it.get("code") or not it.get("key"):
@@ -143,7 +144,7 @@ def process(doc, state, held, today, send, log_time):
             cur = recent_for(kind, it, today)
             st = c.get(sid)
             if st is None:                                 # 처음 보는 단지 → 기준만 잡음
-                c[sid] = {"t": {k: e["n"] for k, e in cur.items()}}
+                fresh[sid] = {"t": {k: e["n"] for k, e in cur.items()}}
                 welcome += 1 if kind == kinds[0] else 0
                 continue
             prev = st.get("t", {})
@@ -186,11 +187,12 @@ def process(doc, state, held, today, send, log_time):
         for sid, cur in commits:
             A.commit(c, sid, cur)
 
-    if welcome and on:
-        if send(f"✅ 트래킹 단지 알림 등록 확인\n새로 감시를 시작한 단지 {welcome}곳 — 앞으로 새 실거래가 신고되면 묶어서 알려 드려요."):
-            sent += 1
+    if welcome:
+        if not on or send(f"✅ 트래킹 단지 알림 등록 확인\n새로 감시를 시작한 단지 {welcome}곳 — 앞으로 새 실거래가 신고되면 묶어서 알려 드려요."):
+            sent += 1 if on else 0
+            c.update(fresh)                                # 보냈을 때만 기준을 남김
         else:
-            failed += 1
+            failed += 1                                    # 못 보냈으면 기준을 안 남겨서 다음 실행 때 다시 "등록 확인"
 
     for sid in list(c.keys()):
         if sid not in keep:
@@ -243,6 +245,12 @@ def main():
         held = {f"{i['code']}|{i['key']}" for i in h.get("items", []) if i.get("code") and i.get("key")}
         state = fs.get(uid, "alert2state", "json") or {}
         state, sent, failed = process(doc, state, held, today, send, stamp)
+        if os.environ.get("A2_TEST", "").strip().lower() in ("true", "1", "yes"):   # Run workflow 의 [시험 메시지] 체크
+            n = len(state.get("w", []))
+            if send(f"🔔 트래킹 단지 알림 시험 메시지\n봇 연결 OK · 감시 중인 단지 {n}곳 · {now.strftime('%m-%d %H:%M')} 확인\n(새 실거래가 신고되면 이 대화방으로 묶어서 와요)"):
+                sent += 1
+            else:
+                failed += 1
         total_sent += sent
         total_fail += failed
         print(f"계정 {users}: 감시 {len(state.get('w', []))}곳 · 보낸 메시지 {sent}건 · 실패 {failed}건" + ("" if doc.get("on", 1) else " · 알림 꺼짐(조용히 기록만)"))
