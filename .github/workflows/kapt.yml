@@ -65,6 +65,9 @@ jobs:
 
   deploy:
     name: 사이트 배포
+    # Releases 로 시작된 실행은 "태그"에서 도는 것이라 GitHub Pages 보호 규칙(main 만 배포 가능)에 막힘
+    # → 이때는 배포를 건너뛰고, 2시간마다 도는 「실거래가 자동 수집 · 사이트 배포」가 새 세대수를 함께 배포함 (최대 2시간)
+    if: github.event_name != 'release'
     concurrency:
       group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
       cancel-in-progress: false
