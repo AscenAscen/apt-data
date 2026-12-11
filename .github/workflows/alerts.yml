@@ -7,6 +7,11 @@ on:
     workflows: ["실거래가 자동 수집 · 사이트 배포"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      test2:
+        description: '트래킹 단지 알림 봇으로 시험 메시지 보내기'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main                    # 수집이 방금 저장한 최신 자료
           sparse-checkout: |
@@ -31,7 +36,7 @@ jobs:
             data/rent
           sparse-checkout-cone-mode: true
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -55,4 +60,5 @@ jobs:
           TELEGRAM_BOT_TOKEN2: ${{ secrets.TELEGRAM_BOT_TOKEN2 }}
           TELEGRAM_CHAT_ID2: ${{ secrets.TELEGRAM_CHAT_ID2 }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          A2_TEST: ${{ inputs.test2 }}
         run: python scripts/alerts2.py
