@@ -1,0 +1,48 @@
+name: 처음 한 번 — 화면 저장소에서 자료 옮겨 오기
+
+# 데이터 저장소(apt-data)를 처음 만들 때 딱 한 번 [Run workflow] 를 누르세요.
+# 화면 저장소(apt-dashboard-pro)의 "지금 자료"만 복사해 옵니다. 지난 기록(커밋)은 가져오지 않아 새 저장소가 가볍게 시작합니다.
+# 이미 있는 파일(이 저장소에 먼저 올린 scripts/ver.py, README 등)은 덮어쓰지 않습니다.
+on:
+  workflow_dispatch:
+    inputs:
+      from_repo:
+        description: '자료를 가져올 화면 저장소 (아이디/저장소이름)'
+        required: false
+        default: 'AscenAscen/apt-dashboard-pro'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apt-dashboard       # 수집 작업과 겹치지 않게
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: 자료·수집 프로그램 복사
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: 화면 저장소 최신본 받기 (기록 없이)
+        run: git clone -q --depth 1 "https://github.com/${{ github.event.inputs.from_repo || 'AscenAscen/apt-dashboard-pro' }}" /tmp/src
+      - name: 복사 (data · scripts · config · kapt · kb · tests)
+        run: |
+          for d in data scripts config kapt kb tests; do
+            if [ -d "/tmp/src/$d" ]; then
+              mkdir -p "$d"
+              cp -rn "/tmp/src/$d/." "$d/"
+              echo "복사함: $d ($(find "$d" -type f | wc -l)개 파일)"
+            fi
+          done
+          rm -f scripts/build_bundle.py      # 화면 묶음 도구는 화면 저장소에만 필요
+      - name: 저장(커밋)
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A data scripts config kapt kb tests
+          if git diff --cached --quiet; then echo "옮길 것이 없습니다 (이미 옮겼어요)"; exit 0; fi
+          git commit -q -m "화면 저장소에서 자료 옮겨 옴 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          git push -q origin HEAD:main
+          echo "✅ 끝. 이제 Actions → 「실거래가 자동 수집 · 사이트 배포」 → Run workflow 를 눌러 자료 사이트를 처음 배포하세요."
