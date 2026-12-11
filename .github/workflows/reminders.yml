@@ -1,0 +1,50 @@
+name: 정기 점검 알림 (K-apt·브이월드·KB)
+
+# 매일 아침 한 번 확인해서, 보낼 게 있을 때만 텔레그램으로 알립니다. (같은 알림은 두 번 안 보냄)
+#  · K-apt 세대수 엑셀 — 1·4·7·10월 1일 (최근 60일 안에 올렸으면 건너뜀)
+#  · 브이월드 지도 키 — 만료 30일·7일·1일 전
+#  · KB 주간 json — 30일 넘게 안 올렸을 때 (한 달에 한 번)
+# 날짜·주기는 config/reminders.json 에서 바꿉니다.
+on:
+  schedule:
+    - cron: '41 23 * * *'    # 매일 한국시간 08:41
+  workflow_dispatch:
+    inputs:
+      test:
+        description: '시험 보내기 (오늘이 그날이 아니어도 한 번 보내 봄): 비워 두기 / kapt / vworld / kb'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apt-reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    name: 정기 점검 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 확인하고 필요하면 텔레그램 보내기
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST: ${{ github.event.inputs.test }}
+        run: |
+          if [ -n "$TEST" ]; then python3 scripts/reminders.py --force "$TEST"; else python3 scripts/reminders.py; fi
+      - name: 기록 저장(커밋)
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/reminders_state.json data/reminders_status.json
+          if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          git commit -q -m "정기 점검 확인 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1

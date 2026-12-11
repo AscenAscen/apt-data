@@ -1,11 +1,14 @@
 name: K-apt 세대수 변환 · 사이트 배포
 
-# kapt/ 폴더에 K-apt 전국 단지 엑셀(공동주택 단지 면적 정보)을 올리면 단지별 세대수(data/kapt/*.json)로 바꾸고 사이트를 다시 배포합니다.
+# K-apt 전국 단지 엑셀(공동주택 단지 면적 정보)을 단지별 세대수(data/kapt/*.json)로 바꾸고 사이트를 다시 배포합니다.
+# 엑셀은 저장소 폴더가 아니라 Releases 에 올리세요 → 저장소 크기가 늘지 않습니다. (예전처럼 kapt 폴더에 올려도 동작은 함)
 on:
+  release:
+    types: [published]       # Releases 에 엑셀을 첨부해 Publish 하면 자동 실행
   push:
     branches: [main]
-    paths: ['kapt/**']
-  workflow_dispatch:         # Actions 화면에서 [Run workflow] 로 직접 실행
+    paths: ['kapt/**']       # (예전 방식) kapt 폴더에 올렸을 때
+  workflow_dispatch:         # Actions 화면에서 [Run workflow] 로 직접 실행 (Releases 의 최신 엑셀로 다시 변환)
 
 permissions:
   contents: write
@@ -27,8 +30,21 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install openpyxl
-      - name: 엑셀 → data/kapt/*.json (가장 최근 파일만 남김)
-        run: python scripts/kapt_file.py --keep-latest
+      - name: K-apt 엑셀 준비 (Releases 에 올린 최신 엑셀을 내려받아 씀 — 저장소에는 저장하지 않음)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/kx kapt
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.xlsx' --dir /tmp/kx 2>/dev/null && ls /tmp/kx/*.xlsx >/dev/null 2>&1; then
+            cp /tmp/kx/*.xlsx kapt/          # 방금 복사한 파일이 가장 새 파일이라 변환 프로그램이 이걸 고름
+            echo "KAPT_SOURCE=release" >> "$GITHUB_ENV"
+            echo "KAPT_FILE_DATE=$(gh release view --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt 2>/dev/null | cut -c1-10)" >> "$GITHUB_ENV"
+            echo "✅ Releases 엑셀 사용: $(cd /tmp/kx && ls *.xlsx)"
+          else
+            echo "Releases 에 엑셀이 없어 kapt 폴더의 엑셀을 씁니다: $(cd kapt 2>/dev/null && ls *.xlsx 2>/dev/null || echo 없음)"
+          fi
+      - name: 엑셀 → data/kapt/*.json
+        run: python scripts/kapt_file.py
       - name: 단지 수 탭 자료 다시 만들기 (실패해도 계속 진행)
         continue-on-error: true
         run: python scripts/count_summary.py
@@ -36,8 +52,9 @@ jobs:
         run: |
           git config user.name "apt-dashboard-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -A data/kapt data/kapt_file_status.json kapt
+          git add -A data/kapt data/kapt_file_status.json        # 엑셀(kapt 폴더)은 저장하지 않음 — 저장소 크기 보호
           [ -e data/count.json ] && git add data/count.json
+          git checkout -- kapt 2>/dev/null || true          # 내려받은 엑셀 때문에 바뀐 kapt 폴더는 원래대로 (저장하지 않음)
           if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
           git commit -q -m "K-apt 세대수 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do
