@@ -346,6 +346,12 @@ def main():
         return 1
 
     total_sent = total_fail = users = 0
+    owner = os.environ.get("OWNER_UID", "").strip()          # 2026.12: 주인 계정만 알림 (다른 사용자가 알림 설정을 만들어도 내 텔레그램으로 안 감)
+    if owner:
+        uids = [u for u in uids if u == owner]
+        print("주인 계정만 확인합니다 (OWNER_UID).")
+    else:
+        print("⚠️ OWNER_UID 가 비어 있어 모든 계정을 확인합니다. apt-data Secrets 에 OWNER_UID(주인 계정 번호)를 넣어 주세요.")
     for uid in uids:
         doc = fs.get(uid, "alerts", "json")
         if not doc:
