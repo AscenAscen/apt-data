@@ -1,9 +1,9 @@
 {
- "at": "2026-12-18 11:43",
+ "at": "2026-12-19 11:38",
  "kapt": {
   "file": "20261211_._.xlsx",
   "fileDate": "2026-12-11",
-  "ageDays": 7,
+  "ageDays": 8,
   "due": false,
   "nextReminder": "2027-01-01",
   "newSince": 0,
@@ -16,12 +16,12 @@
  },
  "vworld": {
   "expires": "2027-05-19",
-  "daysLeft": 152,
+  "daysLeft": 151,
   "url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do"
  },
  "kb": {
   "last": "2026-11-09",
-  "ageDays": 39,
+  "ageDays": 40,
   "due": true
  }
 }
