@@ -1,14 +1,14 @@
 {
- "updatedAt": "2026-12-19 22:23",
- "calls": 1791,
- "errors": 562,
- "found": 1097,
- "noRecord": 5,
+ "updatedAt": "2026-12-20 05:32",
+ "calls": 45,
+ "errors": 45,
+ "found": 0,
+ "noRecord": 0,
  "noCode": 0,
- "left": 1245,
+ "left": 1246,
  "complexes": 42662,
  "jibunsDone": 45688,
- "stop": "시간 한도(150분) 도달",
- "tempSkipped": 96,
- "usedToday": 4328
+ "stop": "일시 오류로 중단: 서버 오류가 15번 연달아 남(<urlopen error timed out>)",
+ "tempSkipped": 15,
+ "usedToday": 45
 }
