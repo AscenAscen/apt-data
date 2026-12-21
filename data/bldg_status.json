@@ -1,14 +1,14 @@
 {
- "updatedAt": "2026-12-21 07:16",
- "calls": 1894,
- "errors": 472,
- "found": 1136,
- "noRecord": 43,
+ "updatedAt": "2026-12-21 22:26",
+ "calls": 130,
+ "errors": 48,
+ "found": 55,
+ "noRecord": 4,
  "noCode": 0,
- "left": 69,
- "complexes": 43804,
- "jibunsDone": 46867,
+ "left": 10,
+ "complexes": 43860,
+ "jibunsDone": 46926,
  "stop": "",
- "tempSkipped": 69,
- "usedToday": 1894
+ "tempSkipped": 10,
+ "usedToday": 2024
 }
