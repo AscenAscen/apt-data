@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-22 05:20",
+ "updatedAt": "2026-12-22 11:09",
  "lastUpdate": "2026-12-22",
  "progress": {
   "sale": {
@@ -17,27 +17,25 @@
  },
  "lastRun": {
   "calls": {
-   "sale": 311,
-   "rent": 320
+   "sale": 0,
+   "rent": 0
   },
-  "savedMonths": 559,
-  "failed": 1,
+  "savedMonths": 0,
+  "failed": 0,
   "stop": "",
   "closed": {},
   "months": {
-   "sale": 279,
-   "rent": 280
+   "sale": 0,
+   "rent": 0
   },
   "cooldowns": 0,
-  "minutes": 32,
+  "minutes": 0,
   "usedToday": {
    "date": "2026-12-22",
    "sale": 311,
    "rent": 320
   },
-  "warnings": [
-   "sale 26170 202611 실패: RemoteDisconnected: Remote end closed connection without response"
-  ]
+  "warnings": []
  },
  "emptyRegions": []
 }
