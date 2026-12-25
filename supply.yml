@@ -1,0 +1,100 @@
+name: 공급 자료 수집 (청약홈) · 사이트 배포
+
+# 매주 월요일 새벽에 청약홈 분양 공고·주택형별 분양가·경쟁률(data/supply.json)과 부동산원 입주예정물량(전체 세대, data/movein.json)을 받습니다.
+# 매일 켜지지만 월요일이 아니면 바로 끝나고, 지난번에 실패한 것이 있으면 그것만 다시 받습니다 (scripts/due.py, 2026.12.24)
+# (인구는 실거래 수집(update.yml) 때 한 달에 한 번 scripts/population.py 가 받습니다)
+on:
+  schedule:
+    - cron: '20 19 * * *'    # 매일 04:20 (한국 시간) — 할 일이 있는 날만 실제로 받음
+  workflow_dispatch:         # Actions 화면에서 [Run workflow] 로 직접 실행
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-supply
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: 청약홈 공급 자료 받기
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 오늘 받을 차례인지 보기
+        id: due
+        run: python scripts/due.py supply movein
+      - name: 청약홈 → data/supply.json
+        if: steps.due.outputs.supply == 'true'
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+        run: python scripts/supply.py
+      - name: 부동산원 입주예정물량(전체 세대) → data/movein.json (실패해도 계속 진행)
+        if: ${{ !cancelled() && steps.due.outputs.movein == 'true' }}
+        continue-on-error: true
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+        run: |
+          pip install -q openpyxl
+          python scripts/movein.py
+      - name: 바뀐 파일 저장(커밋)
+        id: save
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          for f in data/supply.json data/supply_status.json data/movein.json data/movein_status.json; do [ -e "$f" ] && git add "$f"; done
+          if git diff --cached --quiet; then echo "바뀐 것 없음 → 배포도 건너뜀"; exit 0; fi
+          git commit -q -m "공급 자료 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && echo "changed=true" >> "$GITHUB_OUTPUT" && exit 0
+            sleep 10
+          done
+          exit 1
+
+  deploy:
+    name: 사이트 배포
+    concurrency:
+      group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
+      cancel-in-progress: false
+    needs: collect
+    if: needs.collect.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 배포할 자료 모으기 (단지 요약 · 네이버 검색용 목록 · 바뀐 파일 표)
+        run: bash scripts/build_site.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # GitHub 쪽이 잠깐 불안정하면 "No artifacts named github-pages" 오류가 날 수 있어 → 1분 쉬고 한 번, 3분 쉬고 한 번 더 시도
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 배포 실패 → 1분 뒤 다시 시도
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 또 실패 → 3분 뒤 마지막 시도
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 180
+      - id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4

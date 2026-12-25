@@ -1,0 +1,48 @@
+name: 수집 실패 알림 (텔레그램)
+
+# 자동 수집이 실패로 끝나면 텔레그램으로 알려 줍니다. (2026.12.24)
+#  · 잘 되다가 처음 실패했을 때 한 번, 다시 잘 되면 한 번 — 2시간마다 같은 알림이 오지 않게
+#  · "성공"으로 끝났지만 자료를 못 받은 경우는 매일 아침 「정기 점검 알림」이 봅니다
+# 끄려면: Actions → 이 워크플로 → 오른쪽 위 ⋯ → Disable workflow
+on:
+  workflow_run:
+    workflows:
+      - "실거래가 자동 수집 · 사이트 배포"
+      - "공급 자료 수집 (청약홈) · 사이트 배포"
+      - "인구이동 수집 (KOSIS) · 사이트 배포"
+      - "건축물대장 세대수·용적률 수집"
+      - "K-apt 세대수 변환 · 사이트 배포"
+      - "등록 단지 텔레그램 알림"
+      - "정기 점검 알림 (K-apt·브이월드·KB)"
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: apt-watch
+  cancel-in-progress: false
+
+jobs:
+  tell:
+    name: 실패했으면 알리기
+    if: ${{ contains(fromJSON('["failure","timed_out","startup_failure","success"]'), github.event.workflow_run.conclusion) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: scripts
+      - name: 앞선 실행과 견주어 필요하면 텔레그램 보내기
+        env:
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          WF_ID: ${{ github.event.workflow_run.workflow_id }}
+          WF_RUN: ${{ github.event.workflow_run.id }}
+          WF_RESULT: ${{ github.event.workflow_run.conclusion }}
+          WF_URL: ${{ github.event.workflow_run.html_url }}
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/watch.py

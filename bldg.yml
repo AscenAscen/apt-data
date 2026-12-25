@@ -1,0 +1,122 @@
+name: 건축물대장 세대수·용적률 수집
+
+# 매일 새벽에 건축물대장을 조금씩 받아 data/bldg/*.json 에 적고 사이트를 다시 배포합니다.
+# 처음 한 번 전국을 채우는 데 약 1주일 걸리고, 그 뒤로는 새로 생긴 단지만 받습니다.
+# 2026.12.24: 전국을 다 채웠으므로, 남은 일이 없는 날은 바로 끝내고(배포도 안 함) 월요일에만 새 단지를 확인합니다 (scripts/due.py)
+on:
+  schedule:
+    - cron: '23 16 * * *'      # 매일 한국시간 01:23 (공공데이터포털 하루 한도가 자정에 다시 채워진 뒤)
+    - cron: '23 5 * * *'       # 매일 한국시간 14:23 — 새벽에 서버 오류로 일찍 멈췄으면 그날 남은 호출만큼 이어 받기 (다 썼으면 바로 쉼)
+  workflow_dispatch:           # Actions 화면에서 [Run workflow] 로 직접 실행
+    inputs:
+      max_calls:
+        description: '이번에 쓸 최대 호출 수 (하루 한도 안쪽)'
+        required: false
+        default: '9000'
+
+permissions:
+  contents: write            # (Releases 엑셀 내려받기에도 씀)
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-bldg
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: 건축물대장 받기
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 오늘 할 일이 있는지 보기
+        id: due
+        run: python scripts/due.py bldg
+      - run: pip install openpyxl
+        if: steps.due.outputs.any == 'true'
+      - name: K-apt 엑셀 준비 (Releases 에 올린 최신 엑셀을 내려받아 씀 — 저장소에는 저장하지 않음)
+        if: steps.due.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/kx kapt
+          if gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.xlsx' --dir /tmp/kx 2>/dev/null && ls /tmp/kx/*.xlsx >/dev/null 2>&1; then
+            cp /tmp/kx/*.xlsx kapt/          # 방금 복사한 파일이 가장 새 파일이라 변환 프로그램이 이걸 고름
+            echo "KAPT_SOURCE=release" >> "$GITHUB_ENV"
+            echo "KAPT_FILE_DATE=$(gh release view --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt 2>/dev/null | cut -c1-10)" >> "$GITHUB_ENV"
+            echo "✅ Releases 엑셀 사용: $(cd /tmp/kx && ls *.xlsx)"
+          else
+            echo "Releases 에 엑셀이 없어 kapt 폴더의 엑셀을 씁니다: $(cd kapt 2>/dev/null && ls *.xlsx 2>/dev/null || echo 없음)"
+          fi
+      - name: 실거래 없는 단지 목록(K-apt·청약홈) → data/names_extra.json (실패해도 계속)
+        if: steps.due.outputs.any == 'true'
+        continue-on-error: true
+        run: python scripts/names_extra.py
+      - name: 건축물대장 조회 → data/bldg/*.json
+        if: steps.due.outputs.any == 'true'
+        env:
+          MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
+          BLDG_MAX_CALLS: ${{ github.event.inputs.max_calls || '9000' }}
+        run: python scripts/bldg.py
+      - name: 바뀐 파일 저장(커밋)
+        id: save
+        if: always()
+        run: |
+          git config user.name "apt-dashboard-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A data/bldg data/bldg_state.json data/bldg_status.json
+          [ -e data/names_extra.json ] && git add data/names_extra.json
+          git checkout -- kapt 2>/dev/null || true          # 내려받은 엑셀 때문에 바뀐 kapt 폴더는 원래대로 (저장하지 않음)
+          if git diff --cached --quiet; then echo "바뀐 것 없음 → 배포도 건너뜀"; exit 0; fi
+          git commit -q -m "건축물대장 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && echo "changed=true" >> "$GITHUB_OUTPUT" && exit 0
+            sleep 15
+          done
+          exit 1
+
+  deploy:
+    name: 사이트 배포
+    concurrency:
+      group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
+      cancel-in-progress: false
+    needs: collect
+    if: ${{ !cancelled() && needs.collect.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 배포할 자료 모으기 (단지 요약 · 네이버 검색용 목록 · 바뀐 파일 표)
+        run: bash scripts/build_site.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # GitHub 쪽이 잠깐 불안정하면 "No artifacts named github-pages" 오류가 날 수 있어 → 1분 쉬고 한 번, 3분 쉬고 한 번 더 시도
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 배포 실패 → 1분 뒤 다시 시도
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: 또 실패 → 3분 뒤 마지막 시도
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 180
+      - id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
