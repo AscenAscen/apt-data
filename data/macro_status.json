@@ -1,0 +1,185 @@
+{
+ "asOf": "2026-12-26 08:33",
+ "ok": false,
+ "errors": [
+  "한국은행 기준금리: 받지 못했습니다 (DT_722Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.; DT_028Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.)",
+  "공사완료후 미분양현황: 받지 못했습니다 (DT_MLTM_5328 시험 요청: 31  40,000셀을 초과한 결과값은 요청하실 수 없습니다.)"
+ ],
+ "notes": [],
+ "tables": {
+  "mort": {
+   "orgId": "301",
+   "tblId": "DT_121Y006",
+   "name": "예금은행 대출금리(신규취급액 기준)",
+   "objL": 1,
+   "latest": 202610,
+   "items": [
+    "예금은행 대출금리(신규취급액 기준)"
+   ],
+   "dims": {},
+   "sample": [
+    {
+     "C1_OBJ_NM": "계정항목별",
+     "DT": "5.26",
+     "C1": "13102134553ACC_ITEM.BECBLA01",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Percent Per Annum",
+     "ITM_ID": "13103134553999",
+     "TBL_ID": "DT_121Y006",
+     "ITM_NM": "예금은행 대출금리(신규취급액 기준)",
+     "TBL_NM": "예금은행 대출금리(신규취급액 기준)",
+     "PRD_DE": "202311",
+     "LST_CHN_DE": "2026-12-26",
+     "C1_NM_ENG": "Loans ＆ Discounts 1)",
+     "C1_NM": "대출평균 1)",
+     "UNIT_NM": "연%",
+     "ITM_NM_ENG": "Based on Newly Extended",
+     "ORG_ID": "301",
+     "C1_OBJ_NM_ENG": "ACCOUNT"
+    },
+    {
+     "C1_OBJ_NM": "계정항목별",
+     "DT": "5.14",
+     "C1": "13102134553ACC_ITEM.BECBLA01",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Percent Per Annum",
+     "ITM_ID": "13103134553999",
+     "TBL_ID": "DT_121Y006",
+     "ITM_NM": "예금은행 대출금리(신규취급액 기준)",
+     "TBL_NM": "예금은행 대출금리(신규취급액 기준)",
+     "PRD_DE": "202312",
+     "LST_CHN_DE": "2026-12-26",
+     "C1_NM_ENG": "Loans ＆ Discounts 1)",
+     "C1_NM": "대출평균 1)",
+     "UNIT_NM": "연%",
+     "ITM_NM_ENG": "Based on Newly Extended",
+     "ORG_ID": "301",
+     "C1_OBJ_NM_ENG": "ACCOUNT"
+    },
+    {
+     "C1_OBJ_NM": "계정항목별",
+     "DT": "5.04",
+     "C1": "13102134553ACC_ITEM.BECBLA01",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Percent Per Annum",
+     "ITM_ID": "13103134553999",
+     "TBL_ID": "DT_121Y006",
+     "ITM_NM": "예금은행 대출금리(신규취급액 기준)",
+     "TBL_NM": "예금은행 대출금리(신규취급액 기준)",
+     "PRD_DE": "202401",
+     "LST_CHN_DE": "2026-12-26",
+     "C1_NM_ENG": "Loans ＆ Discounts 1)",
+     "C1_NM": "대출평균 1)",
+     "UNIT_NM": "연%",
+     "ITM_NM_ENG": "Based on Newly Extended",
+     "ORG_ID": "301",
+     "C1_OBJ_NM_ENG": "ACCOUNT"
+    }
+   ],
+   "rows": 684,
+   "picked": "주택담보대출|예금은행 대출금리(신규취급액 기준)"
+  },
+  "unsold": {
+   "orgId": "116",
+   "tblId": "DT_MLTM_2082",
+   "name": "시·군·구별 미분양현황",
+   "objL": 2,
+   "latest": 202610,
+   "items": [
+    "미분양현황"
+   ],
+   "dims": {
+    "C2": [
+     "가평군",
+     "강남구",
+     "강동구",
+     "강릉시",
+     "강북구",
+     "강서구",
+     "강진군",
+     "강화군",
+     "거제시",
+     "거창군",
+     "검단구",
+     "경산시"
+    ]
+   },
+   "sample": [
+    {
+     "C1_OBJ_NM": "구분",
+     "C2_NM": "계",
+     "DT": "877",
+     "C2": "13102871087B.0001",
+     "C1": "13102871087A.0002",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Apartment Unit",
+     "ITM_ID": "13103871087T1",
+     "TBL_ID": "DT_MLTM_2082",
+     "ITM_NM": "미분양현황",
+     "TBL_NM": "시·군·구별 미분양현황",
+     "PRD_DE": "202311",
+     "LST_CHN_DE": "2026-11-30",
+     "C1_NM": "서울",
+     "UNIT_NM": "호",
+     "ITM_NM_ENG": "Unsold Housing",
+     "C2_OBJ_NM_ENG": "SiGunGu",
+     "ORG_ID": "116",
+     "C1_OBJ_NM_ENG": "SiGunGu",
+     "C2_OBJ_NM": "시군구"
+    },
+    {
+     "C1_OBJ_NM": "구분",
+     "C2_NM": "계",
+     "DT": "958",
+     "C2": "13102871087B.0001",
+     "C1": "13102871087A.0002",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Apartment Unit",
+     "ITM_ID": "13103871087T1",
+     "TBL_ID": "DT_MLTM_2082",
+     "ITM_NM": "미분양현황",
+     "TBL_NM": "시·군·구별 미분양현황",
+     "PRD_DE": "202312",
+     "LST_CHN_DE": "2026-11-30",
+     "C1_NM": "서울",
+     "UNIT_NM": "호",
+     "ITM_NM_ENG": "Unsold Housing",
+     "C2_OBJ_NM_ENG": "SiGunGu",
+     "ORG_ID": "116",
+     "C1_OBJ_NM_ENG": "SiGunGu",
+     "C2_OBJ_NM": "시군구"
+    },
+    {
+     "C1_OBJ_NM": "구분",
+     "C2_NM": "계",
+     "DT": "997",
+     "C2": "13102871087B.0001",
+     "C1": "13102871087A.0002",
+     "PRD_SE": "M",
+     "UNIT_NM_ENG": "Apartment Unit",
+     "ITM_ID": "13103871087T1",
+     "TBL_ID": "DT_MLTM_2082",
+     "ITM_NM": "미분양현황",
+     "TBL_NM": "시·군·구별 미분양현황",
+     "PRD_DE": "202401",
+     "LST_CHN_DE": "2026-11-30",
+     "C1_NM": "서울",
+     "UNIT_NM": "호",
+     "ITM_NM_ENG": "Unsold Housing",
+     "C2_OBJ_NM_ENG": "SiGunGu",
+     "ORG_ID": "116",
+     "C1_OBJ_NM_ENG": "SiGunGu",
+     "C2_OBJ_NM": "시군구"
+    }
+   ],
+   "rows": 8856
+  }
+ },
+ "got": {
+  "base": 0,
+  "mort": 36,
+  "unsold": 255,
+  "after": 0
+ },
+ "partial": true
+}
