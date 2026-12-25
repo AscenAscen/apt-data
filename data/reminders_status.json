@@ -1,9 +1,9 @@
 {
- "at": "2026-12-24 12:42",
+ "at": "2026-12-25 12:22",
  "kapt": {
   "file": "20261211_._.xlsx",
   "fileDate": "2026-12-11",
-  "ageDays": 13,
+  "ageDays": 14,
   "due": false,
   "nextReminder": "2027-01-01",
   "newSince": 0,
@@ -16,12 +16,20 @@
  },
  "vworld": {
   "expires": "2027-05-19",
-  "daysLeft": 146,
+  "daysLeft": 145,
   "url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do"
  },
  "kb": {
   "last": "2026-11-09",
-  "ageDays": 45,
-  "due": true
- }
+  "ageDays": 46,
+  "due": true,
+  "autoWeek": null
+ },
+ "problems": [
+  {
+   "id": "migration",
+   "nm": "인구이동(KOSIS)",
+   "why": "DT_1B26001_A01 시험 요청: URLError: <urlopen error timed out>"
+  }
+ ]
 }
