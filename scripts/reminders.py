@@ -4,14 +4,15 @@
 알리는 것 (config/reminders.json 에서 날짜·주기를 바꿀 수 있음)
   1) K-apt 세대수 엑셀 갱신 — 1·4·7·10월 1일. 단, 엑셀 자료 날짜가 60일 안쪽이면 그 분기는 건너뜀
   2) 브이월드 지도 키 만료 — 만료 30일 전 · 7일 전 · 1일 전 · 만료 뒤
-  3) KB 주간 json — 마지막 주가 30일 넘게 지났을 때 (한 달에 한 번만)
+  3) KB 주간 json — 마지막 주가 30일 넘게 지났을 때 (한 달에 한 번만). 부동산원 주간 지수가 자동으로 들어오고 있으면 알리지 않음 (2026.12.24)
+  4) 수집 상태 점검 (2026.12.24) — 자료마다 마지막으로 잘 받은 때를 보고, 멈춰 있으면 알림. 풀리면 한 번 더 알림
 
 같은 알림은 두 번 보내지 않습니다(data/reminders_state.json 에 기록 — 사이트에는 배포 안 됨).
 사이트(가이드·설정 탭)가 읽는 요약은 data/reminders_status.json 에 씁니다.
 
 사용법:  python scripts/reminders.py            (보낼 게 있으면 보냄)
          python scripts/reminders.py --dry-run  (보내지 않고 화면에만)
-         python scripts/reminders.py --force kapt (오늘이 그날이 아니어도 그 알림을 한 번 보내 보기: kapt · vworld · kb)
+         python scripts/reminders.py --force kapt (오늘이 그날이 아니어도 그 알림을 한 번 보내 보기: kapt · vworld · kb · health)
 환경변수: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 """
 import datetime as dt
@@ -40,6 +41,7 @@ DEFAULT = {
     "vworld_warn_days": [30, 7, 1],
     "vworld_url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do",
     "kb_days": 30,
+    "health": True,                        # 수집 상태 점검 알림 (끄려면 false)
 }
 
 
@@ -115,6 +117,64 @@ def new_since(since):
     return n, hh
 
 
+def problems(now):
+    """자료마다 지금 문제가 있는지 → [(이름표, 보여 줄 이름, 문제 글, 며칠 이어지면 알릴지)]"""
+    out, today = [], now.date()
+    f = lambda n: load(os.path.join(DATA, n), {}) or {}
+
+    def age(v):
+        x = d(str(v or "")[:10])
+        return (today - x).days if x else None
+    s = f("status.json")
+    try:
+        hours = (now.replace(tzinfo=None) - dt.datetime.strptime(str(s.get("updatedAt"))[:16], "%Y-%m-%d %H:%M")).total_seconds() / 3600
+    except ValueError:
+        hours = None
+    if hours is not None and hours > 26:
+        out.append(("sale", "실거래 수집", f"{hours / 24:.1f}일째 새로 받지 못했어요", 0))
+    a = age(s.get("lastUpdate"))
+    if a is not None and a >= 3:
+        out.append(("daily", "실거래 매일 갱신", f"마지막 갱신이 {a}일 전이에요 (하루 호출 한도·키 만료를 확인하세요)", 0))
+    closed = (s.get("lastRun") or {}).get("closed") or {}
+    if closed:
+        out.append(("closed", "실거래 API", " / ".join(f"{k}: {v}" for k, v in closed.items())[:200], 1))
+    e = f("extra_status.json")
+    for k, nm in (("rone", "부동산원 월 지수"), ("roneWeek", "부동산원 주간 지수"), ("kapt", "K-apt 단지 정보")):
+        err = (e.get(k) or {}).get("error")
+        if err:
+            out.append((k, nm, str(err)[:160], 3))
+    for file, k, nm in (("supply_status.json", "supply", "공급(청약홈)"), ("migration_status.json", "migration", "인구이동(KOSIS)"), ("macro_status.json", "macro", "금리·미분양(KOSIS)"), ("movein_status.json", "movein", "입주 물량(부동산원)")):
+        x = f(file)
+        if x and not x.get("ok") and not x.get("needApply"):
+            out.append((k, nm, str((x.get("errors") or ["받지 못함"])[0])[:160], 3))
+    b = f("bldg_status.json")
+    if str(b.get("stop") or "").startswith("오류"):
+        out.append(("bldg", "건축물대장", str(b["stop"])[:160], 3))
+    return out
+
+
+def health(now, state):
+    """→ (알릴 줄, 회복된 이름, 확정 함수). 같은 문제는 14일에 한 번만"""
+    bad, today = state.setdefault("bad", {}), now.date()
+    cur, lines, marks = problems(now), [], []
+    ids = {x[0] for x in cur}
+    for k, nm, why, need in cur:
+        o = bad.setdefault(k, {"since": today.isoformat(), "nm": nm})
+        days = (today - d(o["since"])).days
+        told = d(o.get("told"))
+        if days >= need and (not told or (today - told).days >= 14):
+            lines.append(f"· {nm} — {why}" + (f" ({days}일째)" if days else ""))
+            marks.append(k)
+    back = [o.get("nm", k) for k, o in bad.items() if k not in ids and o.get("told")]
+
+    def commit():
+        for k in marks:
+            bad[k]["told"] = today.isoformat()
+        for k in [k for k in bad if k not in ids]:
+            del bad[k]
+    return lines, back, commit
+
+
 def main():
     dry = "--dry-run" in sys.argv
     force = sys.argv[sys.argv.index("--force") + 1] if "--force" in sys.argv and sys.argv.index("--force") + 1 < len(sys.argv) else ""
@@ -175,7 +235,10 @@ def main():
     kbd = d(f"{kl[:4]}-{kl[4:6]}-{kl[6:8]}") if len(kl) >= 8 else None
     kage = (today - kbd).days if kbd else None
     kkey = f"kb-{today:%Y-%m}"
-    kb_due = kage is None or kage > conf["kb_days"]
+    rw = str((load(os.path.join(DATA, "rone_week.json"), {}) or {}).get("last") or "")
+    rwd = d(f"{rw[:4]}-{rw[4:6]}-{rw[6:8]}") if len(rw) >= 8 else None
+    auto_week = bool(rwd and (today - rwd).days <= 21)          # 부동산원 주간 지수가 자동으로 들어오면 KB 를 손으로 올리지 않아도 됨
+    kb_due = (kage is None or kage > conf["kb_days"]) and not auto_week
     if force == "kb" or (kb_due and kkey not in sent):
         msg = ("📈 KB 주간 시계열을 올릴 때예요\n"
                f"· 지금 자료: {kbd or '없음'} 주 ({kage if kage is not None else '?'}일 전)\n\n"
@@ -184,6 +247,23 @@ def main():
                f"③ 받은 kb_weekly.json 을 자료 저장소 data 폴더에 올리기\nhttps://github.com/{REPO}/upload/main/data")
         if send_telegram(msg, dry):
             sent[kkey] = now.strftime("%Y-%m-%d %H:%M"); out.append("kb")
+
+    # 4) 수집 상태 점검
+    probs = []
+    if conf.get("health", True) or force == "health":
+        lines, back, commit = health(now, state)
+        probs = [{"id": k, "nm": nm, "why": why} for k, nm, why, _ in problems(now)]
+        text = ""
+        if lines:
+            text = "🩺 자료 수집에 문제가 있어요\n" + "\n".join(lines) + f"\n\n자세히: 사이트 → 가이드·설정 → 점검\n{SITE}"
+        if back:
+            text += ("\n\n" if text else "") + "✅ 다시 잘 받고 있어요: " + ", ".join(back)
+        if force == "health" and not text:
+            text = "🩺 수집 상태 점검 시험 — 지금은 문제가 없어요"
+        if not text or send_telegram(text, dry):
+            commit()
+            if text:
+                out.append("health")
 
     # 오래된 기록 정리 (1년 넘은 것)
     for k in list(sent):
@@ -199,7 +279,8 @@ def main():
                  "download": conf["kapt_download"], "info": conf["kapt_info"], "upload": f"https://github.com/{REPO}/releases/new",
                  "actions": f"https://github.com/{REPO}/actions/workflows/kapt.yml"},
         "vworld": {"expires": vexp.isoformat() if vexp else None, "daysLeft": vleft, "url": conf["vworld_url"]},
-        "kb": {"last": kbd.isoformat() if kbd else None, "ageDays": kage, "due": kb_due},
+        "kb": {"last": kbd.isoformat() if kbd else None, "ageDays": kage, "due": kb_due, "autoWeek": rwd.isoformat() if rwd else None},
+        "problems": probs,
     }
     if not dry:
         write(STATE, state)

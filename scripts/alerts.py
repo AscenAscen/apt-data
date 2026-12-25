@@ -35,6 +35,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import akey as AK  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -59,13 +62,12 @@ def won(m):
 
 
 def area_text(area):
-    direct = str(area).endswith("d")
     try:
-        a = float(str(area).rstrip("d"))
+        a, mark = AK.parse(area)
     except ValueError:
         return str(area)
     py = round(a * 1.33 / 3.3058)       # 화면(js/config.js)의 평형 계산과 같은 식
-    return f"{a:g}㎡({py}평)" + (" 직거래" if direct else "")
+    return f"{a:g}㎡({py}평)" + {"d": " 직거래", "n": " 신규", "r": " 갱신"}.get(mark, "")
 
 
 def trade_line(kind, e):
@@ -103,7 +105,7 @@ def recent_trades(kind, code, key, today):
                     continue
                 if (today - day).days > WINDOW_DAYS or day > today + dt.timedelta(days=1):
                     continue
-                k = f"{day:%Y%m%d}|{area}|{floor}|{price}"
+                k = f"{day:%Y%m%d}|{AK.base(area)}|{floor}|{price}"      # 신규·갱신 글자는 빼고 기억 → 구분이 새로 붙은 옛 거래를 새 거래로 착각하지 않게
                 ent = out.get(k)
                 if ent is None:
                     out[k] = {"n": 1, "date": day, "area": area, "floor": floor, "price": price}

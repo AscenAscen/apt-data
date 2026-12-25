@@ -8,6 +8,14 @@ GitHub Actions 가 정해진 시각마다 이 파일을 실행합니다. (직접
 하는 일
   1) [갱신]   최근 달(이번 달·지난달)의 실거래를 다시 받아 최신 상태로 유지
   2) [과거수집] 아직 받지 못한 과거 달을 최근 → 과거 순서로 조금씩 채움 (최대 20년)
+  3) [늦은 취소] 4~13달 전 매매도 지역마다 한 달에 한 번 다시 받아, 늦게 취소(해제)된 거래를 지움 (2026.12)
+  4) [새 항목]  전세 신규·갱신 구분(2021.6~), 매매 동·등기·법인(2023.1~)을 넣으려고 이미 받은 달을 한 번씩 다시 받음 (2026.12)
+
+만드는 파일
+  data/sale · data/rent/{지역}/{연도}.json   실거래 (전세 면적키 끝 n=신규 · r=갱신, 매매 d=직거래 → scripts/akey.py)
+  data/salex/{지역}/{연도}.json              매매 덧붙임 { 단지키: { 면적키: [월일,층,금액,동,표시, …] } }  표시 1 등기 · 2 매수법인 · 4 매도법인 · 8/16 그 밖(공공기관 등)
+  data/cancel/{지역}.json                    취소된 매매 { 연월: [[단지키,면적키,월일,층,금액,해제일], …] }  최근 18달
+  data/wolse.json                            지역·달별 [전세 건수, 월세 건수]
 
 안정장치 (국토부 API 가 불안정해도 데이터가 망가지지 않도록)
   - 하루 호출 한도를 넘지 않게 "1회 실행당 최대 호출 수" 를 제한
@@ -50,6 +58,9 @@ MAX_COOLDOWNS = 5                                        # 이만큼 쉬어도 �
 ROWS_PER_PAGE = 1000
 START_YM = {"sale": 200601, "rent": 201101}              # 수집 시작 연월 (매매 2006~, 전월세 2011~ 제공)
 PRIORITY_FROM_YM = 202001                                # 이 연월 이후를 먼저 수집 (전고점/전저점 계산용)
+DEEP_MONTHS = (4, 13)                                    # 늦은 취소 확인: 몇 달 전 ~ 몇 달 전 매매를 다시 볼지 (지역마다 한 달에 한 번)
+RE_FROM = {"rent": 202106, "sale": 202301}               # 새 항목을 넣으려고 다시 받을 범위 (전월세 신고제 2021.6~, 등기·동 정보 2023.1~)
+CANCEL_KEEP_MONTHS = 18                                  # 취소 거래를 담아 두는 기간
 
 API_URL = {
     "sale": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
@@ -60,6 +71,8 @@ API_URL = {
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 KST = dt.timezone(dt.timedelta(hours=9))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import akey as AK  # noqa: E402  (면적키 해석)
 
 
 class QuotaExceeded(Exception):
@@ -258,16 +271,37 @@ def _num(s):
         return None
 
 
-def to_records(kind, items):
-    """API 항목 → [(단지키, 면적키, 월일, 층, 금액만원)], {단지키: 건축년도}"""
+def _yymmdd(s):
+    """'26.05.20' 또는 '2026-05-20' → 20260520 (없으면 0)"""
+    d = "".join(c for c in (s or "") if c.isdigit())
+    return int("20" + d) if len(d) == 6 else int(d[:8]) if len(d) >= 8 else 0
+
+
+def party_flag(v, buyer):
+    """매수·매도자 구분 → 표시값 (개인·빈칸 = 0)"""
+    s = (v or "").strip()
+    if not s or "개인" in s:
+        return 0
+    if "법인" in s:
+        return 2 if buyer else 4
+    return 8 if buyer else 16
+
+
+def to_records(kind, items, extra=None):
+    """API 항목 → [(단지키, 면적키, 월일, 층, 금액만원)], {단지키: 건축년도}
+    extra(사전)를 주면 덧붙임 자료도 담아 줌: x=매매 동·등기·법인, c=취소된 매매, j·w=전세·월세 건수"""
     recs, built = [], {}
+    if extra is not None:
+        extra.update({"x": [], "c": [], "j": 0, "w": 0})
     for it in items:
+        gone = False
         if kind == "sale":
-            if (it.get("cdealType") or "").strip():      # 해제(취소)된 거래 제외
-                continue
+            gone = bool((it.get("cdealType") or "").strip())   # 해제(취소)된 거래 → 실거래에서는 빼고 따로 적어 둠
             price = _num(it.get("dealAmount"))
         else:
-            if (_num(it.get("monthlyRent")) or 0) > 0:   # 월세 제외 → 전세만
+            if (_num(it.get("monthlyRent")) or 0) > 0:   # 월세 제외 → 전세만 (건수는 셈)
+                if extra is not None:
+                    extra["w"] += 1
                 continue
             price = _num(it.get("deposit"))
         name = (it.get("aptNm") or "").strip()
@@ -280,9 +314,26 @@ def to_records(kind, items):
             continue
         key = "%s|%s|%s" % ((it.get("umdNm") or "").strip(), (it.get("jibun") or "").strip(), name)
         akey = ("%.2f" % area).rstrip("0").rstrip(".")
-        if kind == "sale" and "직" in (it.get("dealingGbn") or ""):
-            akey += "d"                                   # 직거래 표시
-        recs.append((key, akey, month * 100 + day, _num(it.get("floor")) or 0, price))
+        floor = _num(it.get("floor")) or 0
+        if kind == "sale":
+            if "직" in (it.get("dealingGbn") or ""):
+                akey += "d"                               # 직거래 표시
+        else:
+            ct = it.get("contractType") or ""             # 2021.6 이후 계약부터 있음
+            akey += "r" if "갱신" in ct else "n" if "신규" in ct else ""
+        if gone:
+            if extra is not None:
+                extra["c"].append((key, akey, month * 100 + day, floor, price, _yymmdd(it.get("cdealDay"))))
+            continue
+        recs.append((key, akey, month * 100 + day, floor, price))
+        if extra is not None:
+            if kind == "rent":
+                extra["j"] += 1
+            else:
+                dong = (it.get("aptDong") or "").strip()
+                fl = (1 if (it.get("rgstDate") or "").strip() else 0) | party_flag(it.get("buyerGbn"), True) | party_flag(it.get("slerGbn"), False)
+                if dong or fl:
+                    extra["x"].append((key, akey, month * 100 + day, floor, price, dong[:12], fl))
         by = _num(it.get("buildYear"))
         if by:
             built[key] = by
@@ -297,33 +348,83 @@ def count_month(ydata, month):
     return n
 
 
-def merge_month(ydata, month, recs):
-    """ydata = {단지키: {면적키: [월일,층,금액, 월일,층,금액, ...]}} 에서 해당 월을 통째로 교체"""
+def merge_month(ydata, month, recs, w=3):
+    """ydata = {단지키: {면적키: [월일,층,금액, 월일,층,금액, ...]}} 에서 해당 월을 통째로 교체 (w = 거래 하나의 칸 수)"""
     for key in list(ydata):
         areas = ydata[key]
         for akey in list(areas):
             flat = areas[akey]
             kept = []
-            for i in range(0, len(flat), 3):
+            for i in range(0, len(flat), w):
                 if flat[i] // 100 != month:
-                    kept.extend(flat[i:i + 3])
+                    kept.extend(flat[i:i + w])
             if kept:
                 areas[akey] = kept
             else:
                 del areas[akey]
         if not areas:
             del ydata[key]
-    for key, akey, mmdd, floor, price in recs:
-        ydata.setdefault(key, {}).setdefault(akey, []).extend((mmdd, floor, price))
+    for rec in recs:
+        ydata.setdefault(rec[0], {}).setdefault(rec[1], []).extend(rec[2:])
     for areas in ydata.values():
         for akey, flat in areas.items():
-            tri = sorted(tuple(flat[i:i + 3]) for i in range(0, len(flat), 3))
+            tri = sorted(tuple(flat[i:i + w]) for i in range(0, len(flat), w))
             areas[akey] = [v for t in tri for v in t]
 
 
-def save_month(kind, code, ym, items, warnings, is_update):
+_WOLSE = {"d": None, "dirty": False}      # data/wolse.json 을 한 번만 읽고, 실행 끝(과 중간 저장)에 한 번만 씀
+
+
+def wolse_set(code, ym, j, w):
+    if _WOLSE["d"] is None:
+        _WOLSE["d"] = read_json(os.path.join(DATA, "wolse.json"), {"r": {}})
+    r = _WOLSE["d"].setdefault("r", {}).setdefault(code, {})
+    if r.get(str(ym)) != [j, w]:
+        r[str(ym)] = [j, w]
+        _WOLSE["dirty"] = True
+
+
+def wolse_flush():
+    if _WOLSE["d"] is not None and _WOLSE["dirty"]:
+        d = _WOLSE["d"]
+        out = {"asOf": dt.datetime.now(KST).strftime("%Y-%m-%d"), "r": {c: dict(sorted(v.items())) for c, v in sorted(d["r"].items())}}
+        write_text_atomic(os.path.join(DATA, "wolse.json"), json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")
+        _WOLSE["dirty"] = False
+
+
+def save_extra(kind, code, ym, ex):
+    """덧붙임 자료 저장 (실거래 저장이 끝난 뒤에만 부름)"""
     year, month = divmod(ym, 100)
-    recs, built = to_records(kind, items)
+    if kind == "rent":
+        wolse_set(code, ym, ex["j"], ex["w"])
+        return
+    if ym >= RE_FROM["sale"]:
+        path = os.path.join(DATA, "salex", code, "%d.json" % year)
+        cur = read_json(path, {})
+        before = json.dumps(cur, sort_keys=True)
+        merge_month(cur, month, ex["x"], 5)
+        if (cur or os.path.exists(path)) and json.dumps(cur, sort_keys=True) != before:
+            write_json(path, cur, by_line=True)
+    path = os.path.join(DATA, "cancel", code + ".json")
+    cur = read_json(path, {})
+    before = json.dumps(cur, sort_keys=True)
+    rows = sorted([list(x) for x in ex["c"]], key=lambda x: (x[2], x[0], x[1], x[4]))
+    if rows:
+        cur[str(ym)] = rows
+    else:
+        cur.pop(str(ym), None)
+    now = dt.datetime.now(KST)
+    lo = ym_add(now.year * 100 + now.month, -CANCEL_KEEP_MONTHS)
+    for k in [k for k in cur if int(k) < lo]:
+        del cur[k]
+    if (cur or os.path.exists(path)) and json.dumps(cur, sort_keys=True) != before:
+        write_json(path, cur, by_line=True)
+
+
+def save_month(kind, code, ym, items, warnings, is_update, log=None):
+    year, month = divmod(ym, 100)
+    ex = {}
+    recs, built = to_records(kind, items, ex)
     path = year_path(kind, code, year)
     ydata = read_json(path, {})
     old_n = count_month(ydata, month)
@@ -348,6 +449,12 @@ def save_month(kind, code, ym, items, warnings, is_update):
         changed = True
     if changed:
         write_json(ipath, idx)
+    if log is not None and kind == "sale" and is_update and old_n > len(recs):
+        log["gone"] = log.get("gone", 0) + old_n - len(recs)          # 다시 받았더니 줄어든 매매 = 그 사이 취소된 거래
+    try:
+        save_extra(kind, code, ym, ex)
+    except Exception as e:                                           # 덧붙임 자료 문제로 실거래 수집이 멈추지 않게
+        warnings.append("%s %s %d 덧붙임 자료: %s: %s" % (kind, code, ym, type(e).__name__, e))
     return True
 
 
@@ -386,6 +493,40 @@ def update_tasks(regions, state, today, cur):
                 if ptr and ptr <= ym:            # 이미 받은 달만 갱신 (안 받은 달은 과거수집이 처리)
                     tasks.append((kind, r["code"], ym))
     return tasks
+
+
+def deep_tasks(regions, state, today, cur):
+    """늦게 취소된 매매 찾기 — 지역을 28묶음으로 나눠 하루 한 묶음씩, 4~13달 전 매매를 다시 받음 (지역마다 한 달에 한 번, 하루 약 100번 호출)"""
+    slot = today.day - 1
+    tasks = []
+    for i, r in enumerate(regions):
+        if i % 28 != slot:
+            continue
+        ptr = state["ptr"]["sale"].get(r["code"])
+        for k in range(DEEP_MONTHS[0], DEEP_MONTHS[1] + 1):
+            ym = ym_add(cur, -k)
+            if ptr and ptr <= ym:
+                tasks.append(("sale", r["code"], ym))
+    return tasks
+
+
+def recollect_tasks(regions, state, cur):
+    """새 항목 다시 받기 순서: 최근 달부터, 주요지역 먼저. 한 번 받은 달은 state["re"] 에 적어 두고 다시 받지 않음"""
+    re_ = state.setdefault("re", {})
+    for ym in ym_range_desc(cur, min(RE_FROM.values())):
+        for tier in (1, 2):
+            for r in regions:
+                if r["tier"] != tier:
+                    continue
+                for kind in ("rent", "sale"):
+                    if ym < RE_FROM[kind]:
+                        continue
+                    ptr = state["ptr"][kind].get(r["code"])
+                    if not ptr or ptr > ym:                     # 아직 처음 수집도 안 된 달은 과거수집이 새 항목까지 함께 받음
+                        continue
+                    done = re_.setdefault(kind, {}).get(r["code"])
+                    if done is None or ym < done:
+                        yield (kind, r["code"], ym)
 
 
 def backfill_tasks(regions, state, cur):
@@ -446,8 +587,8 @@ def build_summary(regions, today):
                 ydata = read_json(year_path(kind, code, y), {})
                 for key, areas in ydata.items():
                     for akey, flat in areas.items():
-                        direct = akey.endswith("d")
-                        g = int(float(akey[:-1] if direct else akey))
+                        ar, mark = AK.parse(akey)
+                        direct, g = mark == "d", int(ar)
                         for i in range(0, len(flat), 3):
                             d, price = y * 10000 + flat[i], flat[i + 2]
                             if kind == "sale" and not direct and d <= hi:
@@ -509,7 +650,7 @@ def run():
         daily = {"date": today.isoformat(), "sale": 0, "rent": 0}
     used_before = {"sale": int(daily.get("sale", 0)), "rent": int(daily.get("rent", 0))}
 
-    log = {"saved": 0, "failed": 0, "warnings": [], "stop": "", "cooldowns": 0}
+    log = {"saved": 0, "failed": 0, "warnings": [], "stop": "", "cooldowns": 0, "gone": 0, "re": 0}
     try:
         api = Api(used_before)
     except KeyProblem as e:
@@ -524,11 +665,12 @@ def run():
                           "sale": DAILY_MAX_PER_API if "sale" in api.server_quota_hit else used_before["sale"] + api.calls["sale"],
                           "rent": DAILY_MAX_PER_API if "rent" in api.server_quota_hit else used_before["rent"] + api.calls["rent"]}
         write_json(spath, state)
+        wolse_flush()
 
     blocked = set()  # 이번 실행에서 실패한 (종류, 지역) → 순서 유지를 위해 더 과거로 내려가지 않음
 
-    def do(kind, code, ym, is_update):
-        """→ True 계속 / False 전체 중단"""
+    def do(kind, code, ym, is_update, mode=""):
+        """→ True 계속 / False 전체 중단.  mode 're' = 새 항목 다시 받기"""
         nonlocal consecutive
         if not api.available(kind) or (kind, code) in blocked:
             return True
@@ -556,10 +698,13 @@ def run():
                 restart["need"] = True   # 순서를 지키기 위해 과거수집을 처음부터 다시 훑음
             return True
         consecutive = 0
-        if save_month(kind, code, ym, items, log["warnings"], is_update):
+        if save_month(kind, code, ym, items, log["warnings"], is_update, log):
             log["saved"] += 1
         if not is_update:
             state["ptr"][kind][code] = ym
+        if mode == "re":
+            state.setdefault("re", {}).setdefault(kind, {})[code] = ym
+            log["re"] += 1
         return True
 
     def time_left():
@@ -572,7 +717,7 @@ def run():
     # 1) 최근 달 갱신 (하루 1번)
     if state.get("lastUpdate") != today.isoformat():
         done_all = True
-        for kind, code, ym in update_tasks(regions, state, today, cur):
+        for kind, code, ym in update_tasks(regions, state, today, cur) + deep_tasks(regions, state, today, cur):
             if not time_left() or not (ok := do(kind, code, ym, True)):
                 done_all = False
                 break
@@ -581,31 +726,32 @@ def run():
         if done_all:
             state["lastUpdate"] = today.isoformat()
 
-    # 2) 과거수집
-    n = 0
-    go = ok
-    while go:
-        restart["need"] = False
-        blocked.clear()
-        for kind, code, ym in backfill_tasks(regions, state, cur):
-            if not (api.available("sale") or api.available("rent")):
-                go = False
-                break
-            if not time_left() or not do(kind, code, ym, False):
-                go = False
-                break
-            if restart["need"]:
-                break
-            n += 1
-            if n % 200 == 0:
-                save_state()  # 중간 저장
-                print("  … 과거수집 %d건 진행 (호출: 매매 %d, 전세 %d / 실패 %d)" % (n, api.calls["sale"], api.calls["rent"], log["failed"]))
-        else:
-            go = False       # 끝까지 다 돌았음 (남은 일 없음)
+    # 2) 과거수집 → 3) 새 항목 다시 받기 (남은 호출 수 안에서, 며칠에 나눠)
+    for label, maker, is_update, mode in (("과거수집", backfill_tasks, False, ""), ("새 항목 다시 받기", recollect_tasks, True, "re")):
+        n = 0
+        go = ok and (api.available("sale") or api.available("rent")) and not log["stop"]
+        while go:
+            restart["need"] = False
+            blocked.clear()
+            for kind, code, ym in maker(regions, state, cur):
+                if not (api.available("sale") or api.available("rent")):
+                    go = False
+                    break
+                if not time_left() or not do(kind, code, ym, is_update, mode):
+                    go = False
+                    break
+                if restart["need"]:
+                    break
+                n += 1
+                if n % 200 == 0:
+                    save_state()  # 중간 저장
+                    print("  … %s %d건 진행 (호출: 매매 %d, 전세 %d / 실패 %d)" % (label, n, api.calls["sale"], api.calls["rent"], log["failed"]))
+            else:
+                go = False       # 끝까지 다 돌았음 (남은 일 없음)
 
     save_state()
 
-    # 3) 대시보드용 상태 파일
+    # 4) 대시보드용 상태 파일
     progress = {}
     for kind in ("sale", "rent"):
         total = len(regions) * months_between(START_YM[kind], cur)
@@ -615,6 +761,11 @@ def run():
         prio_done = sum(months_between(max(state["ptr"][kind].get(r["code"], cur + 1), PRIORITY_FROM_YM), cur)
                         for r in regions if r["tier"] == 1 and state["ptr"][kind].get(r["code"]))
         progress[kind] = {"done": done, "total": total, "priorityDone": min(prio_done, prio_total), "priorityTotal": prio_total}
+    re_prog = {}
+    for kind in ("rent", "sale"):
+        per = months_between(RE_FROM[kind], cur)
+        dn = state.get("re", {}).get(kind, {})
+        re_prog[kind] = {"from": RE_FROM[kind], "done": sum(min(per, months_between(max(p, RE_FROM[kind]), cur)) for p in dn.values()), "total": per * len(regions)}
     empty = []
     QUIET = {"28720"}   # 원래 아파트 거래가 거의 없는 지역(인천 옹진군 섬 지역) → '지역코드 변경 의심' 경고에서 뺌
     for r in regions:
@@ -625,7 +776,9 @@ def run():
         "updatedAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
         "lastUpdate": state.get("lastUpdate", ""),
         "progress": progress,
-        "lastRun": {"calls": api.calls, "savedMonths": log["saved"], "failed": log["failed"],
+        "recollect": re_prog,           # 새 항목(전세 신규·갱신, 매매 동·등기·법인) 다시 받기 진행
+        "lateCancel": log["gone"],      # 이번 실행에서 지워진(그 사이 취소된) 매매 건수
+        "lastRun": {"calls": api.calls, "savedMonths": log["saved"], "failed": log["failed"], "recollected": log["re"],
                     "stop": log["stop"], "closed": api.closed, "months": api.months, "cooldowns": log["cooldowns"], "minutes": round((time.time() - t0) / 60),
                     "usedToday": state.get("daily"), "warnings": log["warnings"][:50]},
         "emptyRegions": empty,  # 1년치 이상 받았는데 단지가 0개 → 지역코드 변경 의심

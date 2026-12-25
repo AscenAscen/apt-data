@@ -13,7 +13,11 @@ GitHub 이 자동으로 이 스크립트를 돌려, 실거래 단지(data/names.
   · 이름 비교 전에: 표기 통일(e편한·IPARK·SK뷰·LG 등), 앞에 붙은 동네 이름 떼기, '제2·2차·2단지' → 2
   · 번호가 어긋나면 다른 단지('원마을10단지' ≠ '원마을1단지'), 임대는 임대끼리
   확실하지 않으면(후보가 여럿) 채우지 않습니다.
-사용법:  python scripts/kapt_file.py [엑셀파일] [--keep-latest]
+사용법:  python scripts/kapt_file.py [엑셀파일] [--keep-latest] [--extra-only]
+  --extra-only = 세대수 파일은 그대로 두고 주차·난방 파일(data/kaptx)만 새로 만듦
+
+(2026.12.24) 같은 엑셀에서 주차대수·난방·시공사·최고층도 꺼내 data/kaptx/{시도 앞2자리}.json 에 적습니다 (단지 비교표의 주차 칸)
+  { file, cols: [주차 총대수, 지하주차, 난방, 시공사, 최고층, 승강기, 그 줄의 세대수], m: { 지역코드: { 단지키: [...] } } }   모르면 빈칸(null)
 """
 import glob, json, os, re, sys, datetime as dt
 from collections import defaultdict
@@ -86,14 +90,23 @@ def read_rows(path):
                     idx = {'sido': col('시도', exact=True), 'sgg': col('시군구', exact=True), 'emd': col('읍면동', '법정동', '읍면', exact=True),
                            'ri': col('동리', '리', exact=True), 'name': col('단지명'), 'hh': col('세대수'), 'dongs': col('동수'), 'code': col('단지코드'),
                            'addr': col('법정동주소', '지번주소', '주소'), 'corr': col('복도유형', exact=True),
-                           'use': col('사용승인일', exact=True)}
+                           'use': col('사용승인일', exact=True), 'pk': col('총주차대수', exact=True), 'pu': col('지하주차대수', exact=True),
+                           'heat': col('난방방식', exact=True), 'bd': col('시공사', exact=True), 'mf': col('최고층수', exact=True)}
+                    lifts = [i for i, c in enumerate(cells) if c.startswith('승강기(')]
                 continue
             g = lambda k: cells[idx[k]] if idx.get(k) is not None and idx[k] < len(cells) else ''
             if not g('name') or num(g('hh')) is None: continue
             yield {'sido': g('sido'), 'sgg': g('sgg'), 'emd': g('emd'), 'ri': g('ri'), 'name': g('name'), 'hh': num(g('hh')),
                    'dongs': num(g('dongs')), 'code': g('code'), 'addr': g('addr'), 'corr': g('corr'),
-                   'year': (int(g('use')[:4]) if g('use')[:4].isdigit() else None)}
+                   'year': (int(g('use')[:4]) if g('use')[:4].isdigit() else None),
+                   'x': [num(g('pk')), num(g('pu')), re.sub(r'난방', '', g('heat')).replace('+기타', '') or None, short_builder(g('bd')), num(g('mf')) or None,
+                         sum(num(cells[i]) or 0 for i in lifts if i < len(cells)) or None]}
         if head: return
+
+def short_builder(v):
+    """시공사 이름 짧게: '(주)대우건설' → '대우건설', 모르면 None"""
+    v = re.sub(r'\(주\)|㈜|주식회사|\s+', ' ', str(v or '')).strip()
+    return None if not v or re.fullmatch(r'[-.\d\s]*', v) or re.search(r'확인|불가|미상|없음|모름|해당', v) else v[:16]
 
 def jibuns(a):
     """'…이촌동 300-62,…이촌동 300-23 …' → {'300-62', '300-23'} (여러 필지가 쉼표로 이어진 경우 모두)"""
@@ -229,6 +242,18 @@ def choose(r, cands, years, jibs, st):
     if 2 <= len(pj) <= 10 and all(R(k) >= 2 for k in pj): return 5, pj
     return None, []
 
+def save_extra(xt, name):
+    """주차·난방·시공사·최고층 → data/kaptx/{시도}.json. 엑셀에 그 칸이 하나도 없으면(면적 정보 엑셀 등) 예전 파일을 그대로 둠"""
+    if not any(v[0] is not None or v[2] for m in xt.values() for v in m.values()): print('이 엑셀에는 주차·난방 칸이 없어 data/kaptx 는 그대로 둡니다.'); return
+    out = os.path.join(DATA, 'kaptx'); os.makedirs(out, exist_ok=True); by = defaultdict(dict)
+    for code, m in xt.items():
+        if m: by[code[:2]][code] = dict(sorted(m.items()))
+    for sd, cs in by.items():
+        with open(os.path.join(out, sd + '.json'), 'w', encoding='utf-8') as f:
+            f.write('{"file":%s,"cols":["pk","pu","heat","bd","mf","ev","hh"],"m":{\n' % json.dumps(name, ensure_ascii=False))
+            f.write(',\n'.join('%s:%s' % (json.dumps(c), json.dumps(m, ensure_ascii=False, separators=(',', ':'))) for c, m in sorted(cs.items()))); f.write('\n}}\n')
+    print(f"주차·난방 저장: {len(by)}개 시도 · {sum(len(m) for m in xt.values())}개 단지")
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     files = args or sorted(glob.glob(os.path.join(SRC, '*.xlsx')), key=os.path.getmtime)
@@ -243,7 +268,8 @@ def main():
     for code, keys in names.items():
         for k in keys: bydong[code][k.split('|')[0]].append(k)
     hits = defaultdict(dict); seen = defaultdict(lambda: defaultdict(set)); rows = 0; nocode = 0; nomatch = []
-    lv = defaultdict(dict); stat = defaultdict(int); ycache = {}; part = defaultdict(lambda: defaultdict(list))
+    lv = defaultdict(dict); stat = defaultdict(int); ycache = {}; part = defaultdict(lambda: defaultdict(list)); xt = defaultdict(dict)
+    extra_only = '--extra-only' in sys.argv
     def yearsOf(kc):
         """단지키 → 건축년도 (data/index/{지역}.json)"""
         out = {}
@@ -289,18 +315,19 @@ def main():
         stat[lvl] += 1
         for k in pick:
             code = kc[k]
-            if len(pick) == 1: part[code][k].append((lvl, r['name'], r['hh'], r['code']))   # 같은 키에 붙은 K-apt 줄 전부 (본단지 + 2단지 합치기용)
+            if len(pick) == 1: part[code][k].append((lvl, r['name'], r['hh'], r['code'], r['x']))   # 같은 키에 붙은 K-apt 줄 전부 (본단지 + 2단지 합치기용)
             cur = lv[code].get(k)
             if cur is not None and cur < lvl: continue                 # 더 확실한 짝이 이미 있음
             if cur is None or lvl < cur: seen[code][k] = set(); lv[code][k] = lvl
             seen[code][k].add(r['hh'])
             hits[code][k] = [r['hh'], r['dongs'] or 0, r['code'] or '', r['corr'] or ''] + (['g'] if lvl == 5 else [])
+            xt[code][k] = r['x'] + [r['hh']]
     matched = 0; summed = []
     os.makedirs(OUTDIR, exist_ok=True)
     # 예전 엑셀로 만든 짝은 버리고 새로 만듦 (짝짓기 규칙이 바뀌면 틀린 짝이 남지 않도록). K-apt API 로 받은 자료(raw 가 있는 파일)는 그대로 합침
     for f in glob.glob(os.path.join(OUTDIR, '*.json')):
         code = os.path.basename(f)[:-5]
-        if code in hits: continue
+        if code in hits or extra_only: continue
         try: old = json.load(open(f, encoding='utf-8'))
         except Exception: continue
         if 'file' in old and 'raw' not in old:
@@ -317,8 +344,13 @@ def main():
             if extra:
                 seen[code][k] = {best[0][2]}
                 m[k] = [best[0][2] + sum(x[2] for x in extra)] + m[k][1:]
+                xs = [best[0][4]] + [x[4] for x in extra]                      # 주차·승강기도 함께 더함 (한 곳이라도 모르면 모름)
+                add = lambda i: sum(x[i] for x in xs) if all(x[i] is not None for x in xs) else None
+                xt[code][k] = [add(0), add(1), best[0][4][2], best[0][4][3], max((x[4] or 0) for x in xs) or None, add(5), m[k][0]]
                 summed.append((code, k, best[0][1], [x[1] for x in extra], m[k][0]))
         m = {k: v for k, v in m.items() if len(seen[code][k]) == 1}          # 서로 다른 세대수로 겹치면 버림
+        xt[code] = {k: v for k, v in xt[code].items() if k in m}
+        if extra_only: matched += len(m); continue
         f = os.path.join(OUTDIR, f'{code}.json'); old = {}
         if os.path.exists(f):
             try: old = json.load(open(f, encoding='utf-8'))
@@ -328,6 +360,8 @@ def main():
         om.update(m); old['m'] = om; old['file'] = os.path.basename(path)
         with open(f, 'w', encoding='utf-8') as fp: json.dump(old, fp, ensure_ascii=False, separators=(',', ':'))
         matched += len(m)
+    save_extra(xt, os.path.basename(path))
+    if extra_only: print(f'주차·난방 파일만 만듦: {matched}개 단지'); return
     # 엑셀 자료 날짜: 파일 이름 앞 8자리(20261113_…) → 없으면 Releases 에 올린 날 → 없으면 오늘. 분기 알림이 "언제 올렸는지" 볼 때 씀
     m8 = re.search(r'(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})', os.path.basename(path))
     fdate = f'{m8.group(1)}-{m8.group(2)}-{m8.group(3)}' if m8 else (os.environ.get('KAPT_FILE_DATE') or dt.date.today().isoformat())[:10]

@@ -9,6 +9,7 @@
 규칙
   · 실거래(sale/rent) 중 작년·올해 파일 → 파일마다 지문
   · 실거래 중 그보다 오래된 해 → 지역마다 하나로 묶은 지문 (sale/11680/old) — 표가 너무 커지지 않게
+  · 매매 덧붙임 자료(salex) → 지역마다 하나로 묶은 지문 (salex/11680/old)
   · 그 밖의 모든 .json → 파일마다 지문
 
 사용법:  python3 scripts/ver.py [자료 폴더]      (기본: data)  → 그 폴더 안에 ver.json
@@ -21,7 +22,7 @@ import re
 import sys
 
 KST = dt.timezone(dt.timedelta(hours=9))
-TRADE = re.compile(r"^(sale|rent)/(\d{5})/(\d{4})\.json$")
+TRADE = re.compile(r"^(sale|rent|salex)/(\d{5})/(\d{4})\.json$")
 
 
 def fp(path):
@@ -43,7 +44,7 @@ def main():
             full = os.path.join(d, name)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             m = TRADE.match(rel)
-            if m and int(m.group(3)) < y0:
+            if m and (int(m.group(3)) < y0 or m.group(1) == "salex"):
                 old.setdefault("%s/%s/old" % (m.group(1), m.group(2)), []).append(rel + ":" + fp(full))
             else:
                 out[rel] = fp(full)

@@ -15,6 +15,10 @@ import datetime as dt
 import json
 import os
 import statistics
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import akey as AK  # noqa: E402
 
 # ───────────── 설정 ─────────────
 MONTHS = 16            # 몇 달치를 담을지 (히트맵 12달 + 온도 계산용 여유)
@@ -23,7 +27,8 @@ MIN_PRIOR = 3          # 앞선 거래가 이만큼 있어야 신고가로 인�
 DROP_RATE = 0.10       # 급락 기준 (10%)
 DROP_WITHIN_DAYS = 365 # 바로 앞 거래가 이 기간 안에 있을 때만 급락으로 봄
 ALERT_DAYS = 30        # 알림판에 담는 기간
-PER_REGION = 5         # 알림판에 지역마다 담는 최대 건수
+PER_REGION = 5         # 알림판에 지역마다 담는 최대 건수 (300세대 이상)
+PER_REGION_SMALL = 3   # 〃 (300세대 미만 · 세대수 모름) — 세대수로 먼저 나눠 뽑아, 작은 단지가 큰 단지를 밀어내지 않게 (2026.12)
 # ────────────────────────────────
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,6 +52,20 @@ def _to_date(n):
         return dt.date(n // 10000, n // 100 % 100, n % 100)
     except ValueError:
         return None
+
+
+def _big(code):
+    """300세대 이상 단지의 (동, 이름) 모음 — K-apt·건축물대장 세대수"""
+    try:
+        from cx_summary import hh_map
+        out = set()
+        for k, v in hh_map(code, DATA).items():
+            if v and (v[0] or 0) >= 300:
+                a = k.split("|")
+                out.add((a[0], "|".join(a[2:])))
+        return out
+    except Exception:
+        return set()
 
 
 def month_list(today, count):
@@ -84,11 +103,11 @@ def build(regions, today, state=None, data_dir=None):
             found = True
             for key, areas in ydata.items():
                 for akey, flat in areas.items():
-                    direct = akey.endswith("d")
                     try:
-                        area = float(akey[:-1] if direct else akey)
+                        area, mark = AK.parse(akey)
                     except ValueError:
                         continue
+                    direct = mark == "d"
                     g = int(area)
                     for i in range(0, len(flat) - 2, 3):
                         d, price = y * 10000 + flat[i], flat[i + 2]
@@ -140,8 +159,9 @@ def build(regions, today, state=None, data_dir=None):
                 prev = (d, price)
         rh.sort(key=lambda x: -x[4])
         rd.sort(key=lambda x: x[4] / x[6])
-        highs += rh[:PER_REGION]
-        drops += rd[:PER_REGION]
+        big = _big(code) if rh or rd else set()
+        for src, dst in ((rh, highs), (rd, drops)):
+            dst += [x for x in src if (x[1], x[2]) in big][:PER_REGION] + [x for x in src if (x[1], x[2]) not in big][:PER_REGION_SMALL]
 
         p = ptr.get(code)
         out[code] = {

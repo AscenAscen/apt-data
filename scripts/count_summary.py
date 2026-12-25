@@ -29,6 +29,7 @@ from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import akey as AK  # noqa: E402
 import kapt_file as KF  # noqa: E402  (시도·시군구 이름 맞추기, 주소 읽기, 단지 이름 다듬기를 그대로 씀)
 
 ROOT = os.path.dirname(HERE)
@@ -123,10 +124,9 @@ def main():
                     continue
                 for key, ar in yd.items():
                     for ak in ar:
-                        try:
-                            areas[code][key].add(int(float(ak.rstrip('d'))))
-                        except ValueError:
-                            pass
+                        g = AK.g_of(ak)
+                        if g is not None:
+                            areas[code][key].add(g)
 
     rows, R_extra = [], {}
     stat = {'kapt': 0, 'noRegion': 0, 'withAreas': 0, 'jibun': 0, 'name': 0, 'p300': 0, 'p300areas': 0}

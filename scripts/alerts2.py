@@ -40,10 +40,7 @@ KIND_NAME = A.KIND_NAME
 
 
 def g_of(area):
-    try:
-        return int(float(str(area).rstrip("d")))
-    except ValueError:
-        return None
+    return A.AK.g_of(area)
 
 
 def recent_for(kind, it, today):

@@ -50,6 +50,9 @@ RONE_URL = "https://www.reb.or.kr/r-one/openapi/"
 # 가격지수 통계표 번호. 비워 두면 통계표 목록에서 이름으로 찾아 씁니다. (찾은 번호는 로그와 extra_status.json 에 남음)
 RONE_TABLES = {"sale": os.environ.get("RONE_SALE_TBL", ""), "rent": os.environ.get("RONE_RENT_TBL", "")}
 RONE_NAMES = {"sale": "매매가격지수", "rent": "전세가격지수"}
+# 주간 아파트 가격지수 (매주 목요일 발표). 번호를 비우면 이름으로 찾음
+RONE_WEEK_TABLES = {"sale": os.environ.get("RONE_WEEK_SALE_TBL", "") or "T244183132827305", "rent": os.environ.get("RONE_WEEK_RENT_TBL", "")}
+RONE_WEEK_KEEP = 156             # 담아 두는 주 수 (3년)
 RONE_SKIP_WORDS = ("규모", "연령", "실거래", "수급", "중위", "평균", "단위", "㎡", "계절", "전망", "변동", "증감", "분위", "소득", "비율")
 # ────────────────────────────────────────────────────────────────
 
@@ -487,18 +490,132 @@ def run_rone(state, today, status):
         print("[R-ONE] " + st["error"])
 
 
+def pick_week(tables, word):
+    """'(주) 매매가격지수' 같은 주간 표 → (번호, 이름, 후보들)"""
+    cand = []
+    for t in tables:
+        name = str(t.get("STATBL_NM") or "")
+        if word not in name or any(w in name for w in RONE_SKIP_WORDS):
+            continue
+        if str(t.get("DTACYCLE_CD") or "") == "WK" or "(주)" in name or "주간" in name:
+            cand.append((0 if "아파트" in name else 1, len(name), name, str(t.get("STATBL_ID") or "")))
+    cand.sort()
+    return (cand[0][3], cand[0][2], [c[2] for c in cand[:6]]) if cand else ("", "", [])
+
+
+def row_day(row):
+    """주간 자료의 기준일 yyyymmdd. 설명에 날짜가 있으면 그것, 없으면 '202452'(연도+주) → 그 주 월요일"""
+    m = re.search(r"(20\d{2})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})", str(row.get("WRTTIME_DESC") or ""))
+    if m:
+        return int(m.group(1)) * 10000 + int(m.group(2)) * 100 + int(m.group(3))
+    v = re.sub(r"\D", "", str(row.get("WRTTIME_IDTFR_ID") or ""))
+    if len(v) >= 8:
+        return int(v[:8])
+    if len(v) >= 6:
+        try:
+            d = dt.date.fromisocalendar(int(v[:4]), max(1, min(53, int(v[4:6]))), 1)
+            return d.year * 10000 + d.month * 100 + d.day
+        except ValueError:
+            return 0
+    return 0
+
+
+def run_rone_week(state, today, status):
+    """부동산원 주간 아파트 매매·전세 가격지수 → data/rone_week.json  { asOf, last, weeks: [yyyymmdd…], sale: {지역: [지수…]}, rent: {…} }
+    처음 한 번 3년 치, 그다음엔 새 주가 나올 때(목요일 뒤)만 최근 8주를 받아 합침"""
+    key = (os.environ.get("RONE_API_KEY") or "").strip()
+    st = status["roneWeek"]
+    path = os.path.join(DATA, "rone_week.json")
+    old = read_json(path, {})
+    if not key:
+        st["error"] = "RONE_API_KEY 가 없어 건너뜀"
+        return
+    last = str(old.get("last") or "")
+    age = (today - dt.date(int(last[:4]), int(last[4:6]), int(last[6:8]))).days if len(last) == 8 else 999
+    st["last"] = last
+    if age < 9 or state.get("roneWeekDate") == today.isoformat():          # 이번 주 것까지 있음 · 오늘 이미 확인함
+        return
+    try:
+        ids, names = dict(RONE_WEEK_TABLES), {}
+        if not (ids["sale"] and ids["rent"]):
+            tables = rone_all("SttsApiTbl", key)
+            for kind in ("sale", "rent"):
+                if not ids[kind]:
+                    ids[kind], names[kind], cand = pick_week(tables, RONE_NAMES[kind])
+                    print("[R-ONE 주간] %s 통계표: %s %s (후보: %s)" % (RONE_NAMES[kind], ids[kind] or "못 찾음", names.get(kind, ""), " / ".join(cand)))
+        back = 60 if old.get("weeks") else RONE_WEEK_KEEP * 7 + 10
+        d0 = today - dt.timedelta(days=back)
+        iso = d0.isocalendar()
+        got = {"sale": {}, "rent": {}}
+        for kind in ("sale", "rent"):
+            if not ids[kind]:
+                continue
+            rows = rone_all("SttsApiTblData", key, max_pages=120, STATBL_ID=ids[kind], DTACYCLE_CD="WK", START_WRTTIME="%d%02d" % (iso[0], iso[1]))
+            items = {}
+            for row in rows:
+                items[str(row.get("ITM_NM") or "")] = items.get(str(row.get("ITM_NM") or ""), 0) + 1
+            want = "지수" if "지수" in items else (max(items, key=items.get) if items else "")
+            for row in rows:
+                if str(row.get("ITM_NM") or "") != want:
+                    continue
+                day, name = row_day(row), str(row.get("CLS_FULLNM") or row.get("CLS_NM") or "").strip()
+                try:
+                    val = round(float(row.get("DTA_VAL")), 2)
+                except (TypeError, ValueError):
+                    continue
+                if day and name:
+                    got[kind].setdefault(name, {})[day] = val
+            st[kind] = {"id": ids[kind], "name": names.get(kind, ""), "item": want, "rows": len(rows), "regions": len(got[kind])}
+        state["roneWeekDate"] = today.isoformat()
+        if not got["sale"] and not got["rent"]:
+            st["error"] = "주간 지수를 받지 못했습니다 (표 번호·이름 확인 필요)"
+            return
+        # 기준 시점이 바뀌면(지수 = 100 이 다시 정해짐) 겹치는 주의 값이 크게 달라짐 → 예전 것을 버리고 다음에 처음부터
+        ow = old.get("weeks") or []
+        for kind in ("sale", "rent"):
+            for name, s in got[kind].items():
+                prev = (old.get(kind) or {}).get(name)
+                both = [(prev[i], s[d]) for i, d in enumerate(ow) if prev and d in s and prev[i]] if ow else []
+                if both and abs(both[0][0] - both[0][1]) > 2:
+                    print("[R-ONE 주간] 지수 기준이 바뀌어 처음부터 다시 받습니다."); os.remove(path); state.pop("roneWeekDate", None)
+                    return
+                break
+        weeks = sorted(set(ow) | {d for k in got.values() for s in k.values() for d in s})[-RONE_WEEK_KEEP:]
+        out = {"asOf": today.isoformat(), "last": weeks[-1], "weeks": weeks, "tables": {k: (st.get(k) or {}).get("id") for k in ("sale", "rent")}}
+        for kind in ("sale", "rent"):
+            o = {}
+            for name in sorted(set(old.get(kind) or {}) | set(got[kind])):
+                m = dict(zip(ow, (old.get(kind) or {}).get(name) or []))
+                m.update(got[kind].get(name) or {})
+                o[name] = [m.get(d) for d in weeks]
+            out[kind] = o
+        write_json(path, out)
+        st["last"] = weeks[-1]
+        print("[R-ONE 주간] %s 주까지 · 매매 %d지역 · 전세 %d지역" % (weeks[-1], len(out["sale"]), len(out["rent"])))
+    except Stop as e:
+        st["error"] = str(e)
+    except Exception as e:  # noqa: BLE001
+        st["error"] = "%s: %s" % (type(e).__name__, e)
+    if st.get("error"):
+        print("[R-ONE 주간] " + st["error"])
+
+
 # ═════════════════════════ 실행 ═════════════════════════
 def run(regions):
     """collect.py 가 실거래 수집을 마친 뒤 부릅니다."""
     today = dt.datetime.now(KST).date()
     spath = os.path.join(DATA, "extra_state.json")
     state = read_json(spath, {})
-    status = {"updatedAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "kapt": {}, "rone": {}}
+    status = {"updatedAt": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "kapt": {}, "rone": {}, "roneWeek": {}}
     deadline = time.time() + MAX_MINUTES * 60
     try:
         run_rone(state, today, status)
     except Exception as e:
         status["rone"]["error"] = "%s: %s" % (type(e).__name__, e)
+    try:
+        run_rone_week(state, today, status)
+    except Exception as e:
+        status["roneWeek"]["error"] = "%s: %s" % (type(e).__name__, e)
     try:
         run_kapt(regions, state, deadline, today, status)
     except Exception as e:
