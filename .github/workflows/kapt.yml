@@ -43,7 +43,7 @@ jobs:
           else
             echo "Releases 에 엑셀이 없어 kapt 폴더의 엑셀을 씁니다: $(cd kapt 2>/dev/null && ls *.xlsx 2>/dev/null || echo 없음)"
           fi
-      - name: 엑셀 → data/kapt/*.json
+      - name: 엑셀 → data/kapt/*.json (세대수) · data/kaptx/*.json (주차·난방)
         run: python scripts/kapt_file.py
       - name: 단지 수 탭 자료 다시 만들기 (실패해도 계속 진행)
         continue-on-error: true
@@ -54,6 +54,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add -A data/kapt data/kapt_file_status.json        # 엑셀(kapt 폴더)은 저장하지 않음 — 저장소 크기 보호
           [ -e data/count.json ] && git add data/count.json
+          [ -d data/kaptx ] && git add -A data/kaptx            # 주차·난방·시공사·최고층 (같은 엑셀에서 꺼냄, 2026.12.24)
           git checkout -- kapt 2>/dev/null || true          # 내려받은 엑셀 때문에 바뀐 kapt 폴더는 원래대로 (저장하지 않음)
           if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
           git commit -q -m "K-apt 세대수 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
@@ -81,16 +82,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: 단지 요약 만들기 (랜드마크 판·비슷한 단지 찾기용 data/cx, 커밋하지 않고 배포에만 넣음, 실패해도 계속 진행)
-        continue-on-error: true
-        run: python3 scripts/cx_summary.py
-      - name: 배포할 자료만 모으기 (data 폴더만 · 바뀐 파일 표 ver.json 만들기)
-        run: |
-          mkdir -p _site
-          cp -r data _site/data
-          find _site/data -name '*state.json' -delete
-          python3 scripts/ver.py _site/data
-          printf '<!doctype html><meta charset="utf-8"><title>단지 아틀라스 자료</title><p>단지 아틀라스 자료 저장소입니다. 화면은 화면 사이트에서 보세요.</p>' > _site/index.html
+      - name: 배포할 자료 모으기 (단지 요약 · 네이버 검색용 목록 · 바뀐 파일 표)
+        run: bash scripts/build_site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

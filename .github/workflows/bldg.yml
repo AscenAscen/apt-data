@@ -2,6 +2,7 @@ name: 건축물대장 세대수·용적률 수집
 
 # 매일 새벽에 건축물대장을 조금씩 받아 data/bldg/*.json 에 적고 사이트를 다시 배포합니다.
 # 처음 한 번 전국을 채우는 데 약 1주일 걸리고, 그 뒤로는 새로 생긴 단지만 받습니다.
+# 2026.12.24: 전국을 다 채웠으므로, 남은 일이 없는 날은 바로 끝내고(배포도 안 함) 월요일에만 새 단지를 확인합니다 (scripts/due.py)
 on:
   schedule:
     - cron: '23 16 * * *'      # 매일 한국시간 01:23 (공공데이터포털 하루 한도가 자정에 다시 채워진 뒤)
@@ -25,6 +26,8 @@ concurrency:
 jobs:
   collect:
     name: 건축물대장 받기
+    outputs:
+      changed: ${{ steps.save.outputs.changed }}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:
@@ -32,8 +35,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: 오늘 할 일이 있는지 보기
+        id: due
+        run: python scripts/due.py bldg
       - run: pip install openpyxl
+        if: steps.due.outputs.any == 'true'
       - name: K-apt 엑셀 준비 (Releases 에 올린 최신 엑셀을 내려받아 씀 — 저장소에는 저장하지 않음)
+        if: steps.due.outputs.any == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,14 +55,17 @@ jobs:
             echo "Releases 에 엑셀이 없어 kapt 폴더의 엑셀을 씁니다: $(cd kapt 2>/dev/null && ls *.xlsx 2>/dev/null || echo 없음)"
           fi
       - name: 실거래 없는 단지 목록(K-apt·청약홈) → data/names_extra.json (실패해도 계속)
+        if: steps.due.outputs.any == 'true'
         continue-on-error: true
         run: python scripts/names_extra.py
       - name: 건축물대장 조회 → data/bldg/*.json
+        if: steps.due.outputs.any == 'true'
         env:
           MOLIT_API_KEY: ${{ secrets.MOLIT_API_KEY }}
           BLDG_MAX_CALLS: ${{ github.event.inputs.max_calls || '9000' }}
         run: python scripts/bldg.py
       - name: 바뀐 파일 저장(커밋)
+        id: save
         if: always()
         run: |
           git config user.name "apt-dashboard-bot"
@@ -62,10 +73,10 @@ jobs:
           git add -A data/bldg data/bldg_state.json data/bldg_status.json
           [ -e data/names_extra.json ] && git add data/names_extra.json
           git checkout -- kapt 2>/dev/null || true          # 내려받은 엑셀 때문에 바뀐 kapt 폴더는 원래대로 (저장하지 않음)
-          if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          if git diff --cached --quiet; then echo "바뀐 것 없음 → 배포도 건너뜀"; exit 0; fi
           git commit -q -m "건축물대장 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3 4 5; do
-            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            git pull -q --rebase origin main && git push -q origin HEAD:main && echo "changed=true" >> "$GITHUB_OUTPUT" && exit 0
             sleep 15
           done
           exit 1
@@ -76,7 +87,7 @@ jobs:
       group: pages-deploy      # 수집·변환 작업들이 동시에 배포하면 서로 부딪힘 → 한 번에 하나씩
       cancel-in-progress: false
     needs: collect
-    if: always()
+    if: ${{ !cancelled() && needs.collect.outputs.changed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -86,16 +97,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: 단지 요약 만들기 (랜드마크 판·비슷한 단지 찾기용 data/cx, 커밋하지 않고 배포에만 넣음, 실패해도 계속 진행)
-        continue-on-error: true
-        run: python3 scripts/cx_summary.py
-      - name: 배포할 자료만 모으기 (data 폴더만 · 바뀐 파일 표 ver.json 만들기)
-        run: |
-          mkdir -p _site
-          cp -r data _site/data
-          find _site/data -name '*state.json' -delete
-          python3 scripts/ver.py _site/data
-          printf '<!doctype html><meta charset="utf-8"><title>단지 아틀라스 자료</title><p>단지 아틀라스 자료 저장소입니다. 화면은 화면 사이트에서 보세요.</p>' > _site/index.html
+      - name: 배포할 자료 모으기 (단지 요약 · 네이버 검색용 목록 · 바뀐 파일 표)
+        run: bash scripts/build_site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

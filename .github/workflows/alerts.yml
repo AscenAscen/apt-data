@@ -12,6 +12,10 @@ on:
         description: '트래킹 단지 알림 봇으로 시험 메시지 보내기'
         type: boolean
         default: false
+      test3:
+        description: '주간 요약을 지금 보내 보기 (알림 탭 🎯 목표가·요약)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -64,3 +68,17 @@ jobs:
           OWNER_UID: ${{ secrets.OWNER_UID }}
           A2_TEST: ${{ inputs.test2 }}
         run: python scripts/alerts2.py
+
+      # 알림 탭 [🎯 목표가·요약] — 주간 요약 · 목표가 · 세입자 만기 · 인증키 만료 (scripts/alerts3.py, 2026.12.24)
+      # 앱에서 하나도 켜지 않았으면 아무것도 보내지 않음. 봇은 위 단계와 같음 (TELEGRAM_BOT_TOKEN2 가 있으면 그 봇)
+      - name: 목표가·주간 요약·만기 확인하고 텔레그램으로 보내기
+        if: ${{ !cancelled() }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN2: ${{ secrets.TELEGRAM_BOT_TOKEN2 }}
+          TELEGRAM_CHAT_ID2: ${{ secrets.TELEGRAM_CHAT_ID2 }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: ${{ secrets.OWNER_UID }}
+          A3_TEST: ${{ inputs.test3 }}
+        run: python scripts/alerts3.py
