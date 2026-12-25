@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-25 02:52",
- "lastUpdate": "2026-12-25",
+ "updatedAt": "2026-12-26 06:30",
+ "lastUpdate": "2026-12-26",
  "progress": {
   "sale": {
    "done": 64512,
@@ -15,27 +15,46 @@
    "priorityTotal": 11760
   }
  },
+ "recollect": {
+  "rent": {
+   "from": 202106,
+   "done": 483,
+   "total": 17152
+  },
+  "sale": {
+   "from": 202301,
+   "done": 483,
+   "total": 12288
+  }
+ },
+ "lateCancel": 27,
  "lastRun": {
   "calls": {
-   "sale": 315,
-   "rent": 327
+   "sale": 984,
+   "rent": 880
   },
-  "savedMonths": 560,
-  "failed": 0,
-  "stop": "",
+  "savedMonths": 1610,
+  "failed": 4,
+  "recollected": 966,
+  "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 280,
-   "rent": 280
+   "sale": 850,
+   "rent": 760
   },
   "cooldowns": 0,
-  "minutes": 36,
+  "minutes": 100,
   "usedToday": {
-   "date": "2026-12-25",
-   "sale": 315,
-   "rent": 327
+   "date": "2026-12-26",
+   "sale": 984,
+   "rent": 880
   },
-  "warnings": []
+  "warnings": [
+   "sale 43112 202611 실패: URLError: <urlopen error timed out>",
+   "rent 43112 202611 실패: URLError: <urlopen error timed out>",
+   "sale 43113 202612 실패: URLError: <urlopen error timed out>",
+   "rent 43113 202612 실패: URLError: <urlopen error timed out>"
+  ]
  },
  "emptyRegions": []
 }
