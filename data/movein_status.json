@@ -1,0 +1,17 @@
+{
+ "asOf": "2026-12-26 08:28",
+ "ok": false,
+ "errors": [
+  "RuntimeError: uddi:0b257760-ac19-4841-adb4-b38b4d153397 호출 실패 (page 1): HTTPError: HTTP Error 401: Unauthorized"
+ ],
+ "notes": [],
+ "apply": "https://www.data.go.kr/data/15111714/fileData.do",
+ "editions": [],
+ "needApply": 1,
+ "files": [],
+ "base": "",
+ "rows": 0,
+ "new": 0,
+ "unmatched": 0,
+ "sample": []
+}
