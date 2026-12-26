@@ -1,9 +1,9 @@
 {
- "at": "2026-12-25 12:22",
+ "at": "2026-12-26 12:21",
  "kapt": {
   "file": "20261211_._.xlsx",
   "fileDate": "2026-12-11",
-  "ageDays": 14,
+  "ageDays": 15,
   "due": false,
   "nextReminder": "2027-01-01",
   "newSince": 0,
@@ -16,20 +16,20 @@
  },
  "vworld": {
   "expires": "2027-05-19",
-  "daysLeft": 145,
+  "daysLeft": 144,
   "url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do"
  },
  "kb": {
   "last": "2026-11-09",
-  "ageDays": 46,
-  "due": true,
-  "autoWeek": null
+  "ageDays": 47,
+  "due": false,
+  "autoWeek": "2026-12-21"
  },
  "problems": [
   {
-   "id": "migration",
-   "nm": "인구이동(KOSIS)",
-   "why": "DT_1B26001_A01 시험 요청: URLError: <urlopen error timed out>"
+   "id": "macro",
+   "nm": "금리·미분양(KOSIS)",
+   "why": "한국은행 기준금리: 받지 못했습니다 (DT_722Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.; DT_028Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.)"
   }
  ]
 }
