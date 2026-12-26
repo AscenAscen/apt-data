@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-26 06:30",
+ "updatedAt": "2026-12-26 23:40",
  "lastUpdate": "2026-12-26",
  "progress": {
   "sale": {
@@ -18,42 +18,39 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 483,
+   "done": 1362,
    "total": 17152
   },
   "sale": {
    "from": 202301,
-   "done": 483,
+   "done": 1366,
    "total": 12288
   }
  },
- "lateCancel": 27,
+ "lateCancel": 184,
  "lastRun": {
   "calls": {
-   "sale": 984,
-   "rent": 880
+   "sale": 996,
+   "rent": 1038
   },
-  "savedMonths": 1610,
-  "failed": 4,
-  "recollected": 966,
+  "savedMonths": 1762,
+  "failed": 1,
+  "recollected": 1762,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 850,
-   "rent": 760
+   "sale": 883,
+   "rent": 879
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
    "date": "2026-12-26",
-   "sale": 984,
-   "rent": 880
+   "sale": 1980,
+   "rent": 1918
   },
   "warnings": [
-   "sale 43112 202611 실패: URLError: <urlopen error timed out>",
-   "rent 43112 202611 실패: URLError: <urlopen error timed out>",
-   "sale 43113 202612 실패: URLError: <urlopen error timed out>",
-   "rent 43113 202612 실패: URLError: <urlopen error timed out>"
+   "rent 52210 202611 실패: RemoteDisconnected: Remote end closed connection without response"
   ]
  },
  "emptyRegions": []
