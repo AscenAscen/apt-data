@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-27 16:23",
+ "updatedAt": "2026-12-27 23:55",
  "lastUpdate": "2026-12-27",
  "progress": {
   "sale": {
@@ -18,36 +18,36 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 3782,
+   "done": 4576,
    "total": 17152
   },
   "sale": {
    "from": 202301,
-   "done": 3782,
+   "done": 4576,
    "total": 12288
   }
  },
- "lateCancel": 20,
+ "lateCancel": 18,
  "lastRun": {
   "calls": {
-   "sale": 1155,
-   "rent": 1276
+   "sale": 898,
+   "rent": 983
   },
-  "savedMonths": 2114,
+  "savedMonths": 1588,
   "failed": 0,
-  "recollected": 2114,
+  "recollected": 1588,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 1057,
-   "rent": 1057
+   "sale": 794,
+   "rent": 794
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
    "date": "2026-12-27",
-   "sale": 3072,
-   "rent": 3235
+   "sale": 3970,
+   "rent": 4218
   },
   "warnings": []
  },
