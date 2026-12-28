@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-28 17:10",
- "lastUpdate": "2026-12-28",
+ "updatedAt": "2026-12-29 05:40",
+ "lastUpdate": "2026-12-29",
  "progress": {
   "sale": {
    "done": 64512,
@@ -18,41 +18,39 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 4797,
+   "done": 5380,
    "total": 17152
   },
   "sale": {
    "from": 202301,
-   "done": 4797,
+   "done": 5381,
    "total": 12288
   }
  },
  "lateCancel": 14,
  "lastRun": {
   "calls": {
-   "sale": 924,
-   "rent": 894
+   "sale": 955,
+   "rent": 1051
   },
-  "savedMonths": 1552,
-  "failed": 3,
-  "recollected": 442,
+  "savedMonths": 1727,
+  "failed": 1,
+  "recollected": 1167,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 819,
-   "rent": 733
+   "sale": 864,
+   "rent": 863
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
-   "date": "2026-12-28",
-   "sale": 924,
-   "rent": 894
+   "date": "2026-12-29",
+   "sale": 955,
+   "rent": 1051
   },
   "warnings": [
-   "sale 44710 202611 실패: RemoteDisconnected: Remote end closed connection without response",
-   "sale 12840 202611 실패: RemoteDisconnected: Remote end closed connection without response",
-   "sale 51800 202612 실패: URLError: <urlopen error _ssl.c:994: The handshake operation timed out>"
+   "rent 12800 202505 실패: URLError: <urlopen error _ssl.c:994: The handshake operation timed out>"
   ]
  },
  "emptyRegions": []
