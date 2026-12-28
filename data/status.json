@@ -1,6 +1,6 @@
 {
- "updatedAt": "2026-12-27 23:55",
- "lastUpdate": "2026-12-27",
+ "updatedAt": "2026-12-28 17:10",
+ "lastUpdate": "2026-12-28",
  "progress": {
   "sale": {
    "done": 64512,
@@ -18,38 +18,42 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 4576,
+   "done": 4797,
    "total": 17152
   },
   "sale": {
    "from": 202301,
-   "done": 4576,
+   "done": 4797,
    "total": 12288
   }
  },
- "lateCancel": 18,
+ "lateCancel": 14,
  "lastRun": {
   "calls": {
-   "sale": 898,
-   "rent": 983
+   "sale": 924,
+   "rent": 894
   },
-  "savedMonths": 1588,
-  "failed": 0,
-  "recollected": 1588,
+  "savedMonths": 1552,
+  "failed": 3,
+  "recollected": 442,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 794,
-   "rent": 794
+   "sale": 819,
+   "rent": 733
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
-   "date": "2026-12-27",
-   "sale": 3970,
-   "rent": 4218
+   "date": "2026-12-28",
+   "sale": 924,
+   "rent": 894
   },
-  "warnings": []
+  "warnings": [
+   "sale 44710 202611 실패: RemoteDisconnected: Remote end closed connection without response",
+   "sale 12840 202611 실패: RemoteDisconnected: Remote end closed connection without response",
+   "sale 51800 202612 실패: URLError: <urlopen error _ssl.c:994: The handshake operation timed out>"
+  ]
  },
  "emptyRegions": []
 }
