@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-29 05:40",
+ "updatedAt": "2026-12-29 13:37",
  "lastUpdate": "2026-12-29",
  "progress": {
   "sale": {
@@ -18,40 +18,38 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 5380,
+   "done": 6186,
    "total": 17152
   },
   "sale": {
    "from": 202301,
-   "done": 5381,
+   "done": 6186,
    "total": 12288
   }
  },
- "lateCancel": 14,
+ "lateCancel": 5,
  "lastRun": {
   "calls": {
-   "sale": 955,
-   "rent": 1051
+   "sale": 895,
+   "rent": 1015
   },
-  "savedMonths": 1727,
-  "failed": 1,
-  "recollected": 1167,
+  "savedMonths": 1611,
+  "failed": 0,
+  "recollected": 1611,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 864,
-   "rent": 863
+   "sale": 805,
+   "rent": 806
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
    "date": "2026-12-29",
-   "sale": 955,
-   "rent": 1051
+   "sale": 1850,
+   "rent": 2066
   },
-  "warnings": [
-   "rent 12800 202505 실패: URLError: <urlopen error _ssl.c:994: The handshake operation timed out>"
-  ]
+  "warnings": []
  },
  "emptyRegions": []
 }
