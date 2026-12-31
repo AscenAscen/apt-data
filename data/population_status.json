@@ -1,9 +1,18 @@
 {
- "lastTry": "2026-12-02",
+ "lastTry": "2027-01-01",
  "ok": true,
  "ym": "202611",
- "regions": 255,
- "missing": [],
+ "regions": 248,
+ "missing": [
+  "12740: Remote end closed connection without response",
+  "12770: Remote end closed connection without response",
+  "41133: Remote end closed connection without response",
+  "41595: Remote end closed connection without response",
+  "44210: Remote end closed connection without response",
+  "47130: Remote end closed connection without response",
+  "52113: Remote end closed connection without response",
+  "52130: Remote end closed connection without response"
+ ],
  "url": "https://apis.data.go.kr/1741000/stdgPpltnHhStus/selectStdgPpltnHhStus",
  "lv": "2",
  "regSeCd": true,
