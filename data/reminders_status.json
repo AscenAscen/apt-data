@@ -1,13 +1,13 @@
 {
- "at": "2026-12-31 12:52",
+ "at": "2027-01-01 13:01",
  "kapt": {
   "file": "20261211_._.xlsx",
   "fileDate": "2026-12-11",
-  "ageDays": 20,
+  "ageDays": 21,
   "due": false,
-  "nextReminder": "2027-01-01",
-  "newSince": 0,
-  "newSinceHh": 0,
+  "nextReminder": "2027-04-01",
+  "newSince": 12,
+  "newSinceHh": 8675,
   "source": "release",
   "download": "https://www.k-apt.go.kr/web/board/webReference/boardView.do?seq=20&boardSecret=0&boardType=03&pageNo=1&keyword=&board_pwd=&scodeT=04",
   "info": "https://www.data.go.kr/data/15073269/fileData.do",
@@ -16,20 +16,20 @@
  },
  "vworld": {
   "expires": "2027-05-19",
-  "daysLeft": 139,
+  "daysLeft": 138,
   "url": "https://www.vworld.kr/dev/v4dv_2ddataguide2_s001.do"
  },
  "kb": {
   "last": "2026-11-09",
-  "ageDays": 52,
+  "ageDays": 53,
   "due": false,
-  "autoWeek": "2026-12-21"
+  "autoWeek": "2026-12-28"
  },
  "problems": [
   {
    "id": "macro",
    "nm": "금리·미분양(KOSIS)",
-   "why": "한국은행 기준금리: 받지 못했습니다 (DT_722Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.; DT_028Y001 시험 요청: 21 해당 통계표가 존재하지 않습니다.)"
+   "why": "한국은행 기준금리: 받지 못했습니다 (DT_722Y001 시험 요청: URLError: <urlopen error timed out>; DT_028Y001 시험 요청: URLError: <urlopen error timed out>)"
   }
  ]
 }
