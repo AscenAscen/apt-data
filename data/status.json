@@ -1,5 +1,5 @@
 {
- "updatedAt": "2027-01-01 10:17",
+ "updatedAt": "2027-01-01 17:33",
  "lastUpdate": "2026-12-31",
  "progress": {
   "sale": {
@@ -27,32 +27,30 @@
    "total": 12544
   }
  },
- "lateCancel": 22,
+ "lateCancel": 4,
  "lastRun": {
   "calls": {
-   "sale": 536,
-   "rent": 602
+   "sale": 591,
+   "rent": 619
   },
-  "savedMonths": 870,
-  "failed": 3,
+  "savedMonths": 925,
+  "failed": 1,
   "recollected": 0,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 433,
-   "rent": 437
+   "sale": 464,
+   "rent": 461
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
    "date": "2027-01-01",
-   "sale": 1081,
-   "rent": 1158
+   "sale": 1672,
+   "rent": 1777
   },
   "warnings": [
-   "sale 26200 202611 실패: URLError: <urlopen error timed out>",
-   "rent 26200 202611 실패: URLError: <urlopen error timed out>",
-   "sale 26230 202701 실패: URLError: <urlopen error timed out>"
+   "rent 41131 202612 실패: RemoteDisconnected: Remote end closed connection without response"
   ]
  },
  "emptyRegions": []
