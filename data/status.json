@@ -1,5 +1,5 @@
 {
- "updatedAt": "2027-01-02 03:21",
+ "updatedAt": "2027-01-02 10:16",
  "lastUpdate": "2027-01-02",
  "progress": {
   "sale": {
@@ -18,39 +18,42 @@
  "recollect": {
   "rent": {
    "from": 202106,
-   "done": 8089,
+   "done": 8439,
    "total": 17408
   },
   "sale": {
    "from": 202301,
-   "done": 8089,
+   "done": 8438,
    "total": 12544
   }
  },
- "lateCancel": 6,
+ "lateCancel": 2,
  "lastRun": {
   "calls": {
-   "sale": 637,
-   "rent": 522
+   "sale": 458,
+   "rent": 521
   },
-  "savedMonths": 897,
-  "failed": 1,
-  "recollected": 238,
+  "savedMonths": 699,
+  "failed": 4,
+  "recollected": 699,
   "stop": "실행 시간 한도(100분) 도달",
   "closed": {},
   "months": {
-   "sale": 499,
-   "rent": 398
+   "sale": 349,
+   "rent": 350
   },
   "cooldowns": 0,
   "minutes": 100,
   "usedToday": {
    "date": "2027-01-02",
-   "sale": 637,
-   "rent": 522
+   "sale": 1095,
+   "rent": 1043
   },
   "warnings": [
-   "rent 41117 202612 실패: RemoteDisconnected: Remote end closed connection without response"
+   "sale 47280 202406 실패: RemoteDisconnected: Remote end closed connection without response",
+   "rent 48740 202406 실패: RemoteDisconnected: Remote end closed connection without response",
+   "rent 44710 202405 실패: RemoteDisconnected: Remote end closed connection without response",
+   "sale 12840 202405 실패: RemoteDisconnected: Remote end closed connection without response"
   ]
  },
  "emptyRegions": []
